@@ -9,12 +9,13 @@ export const missing = "—"
 const plural = new Intl.PluralRules("en")
 const integer = new Intl.NumberFormat("en")
 
+// A whole number with grouping, "1,234", or the missing mark.
+export const integerOrMissing = (n: number): string => Number.isFinite(n) ? integer.format(n) : missing
+
 // `count(3, "incident")` is "3 incidents". The plural form is chosen by
 // `Intl.PluralRules`, so a language with more forms only changes this table.
 export const count = (n: number, one: string, other = `${one}s`): string =>
-  Number.isFinite(n)
-    ? `${integer.format(n)} ${plural.select(n) === "one" ? one : other}`
-    : missing
+  Number.isFinite(n) ? `${integerOrMissing(n)} ${plural.select(n) === "one" ? one : other}` : missing
 
 // The status page's host, for the second line of a row.
 export const host = (url: string): string => URL.parse(url)?.host ?? missing

@@ -2,14 +2,30 @@ import type { FetchError } from "#domain/FetchError"
 import { Provider } from "#domain/Provider"
 import type { ReportedStatus } from "#domain/ReportedStatus"
 import { GetReportedStatus } from "#queries/GetReportedStatus"
-import { Layer, Match, Schema } from "effect"
+import { Effect, Match, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
-import { Component } from "effect/ui"
+import { Command, Component, UiSchema, type View } from "effect/ui"
 import { Html } from "effect/ui/html"
-import * as StatuspageSource from "../status/services/StatuspageSource.ts"
-import { count, host, indicatorTone, isAffected, missing } from "./format.ts"
+import { count, host, indicatorTone, integerOrMissing, isAffected, missing } from "./format.ts"
 
-type H = Html.H<never>
+export const ProviderRowMessage = UiSchema.TaggedEnum({
+  ClickedRetry: {}
+})
+export type ProviderRowMessage = typeof ProviderRowMessage.Type
+
+// Asks for a provider's status again. The body does nothing: `invalidates`
+// marks the provider's query entry stale when the run ends, and since this
+// row watches that entry, it refetches at once. Without `success` the
+// Command is silent, so no result message is needed.
+export class RetryReportedStatus extends Command.Service<RetryReportedStatus>()(
+  "status/RetryReportedStatus",
+  {
+    args: { provider: Provider },
+    invalidates: ({ provider }) => [GetReportedStatus.entry({ provider })]
+  }
+) {
+  static readonly layer = this.toLayer(Effect.succeed(() => Effect.void))
+}
 
 // What a failed fetch says in the row, one line per tag.
 const errorLabel = (error: FetchError): string =>
@@ -24,62 +40,95 @@ const componentsLabel = (status: ReportedStatus): string => {
   const affected = status.components.filter((component) => isAffected(component.status)).length
   return affected === 0
     ? count(status.components.length, "component")
-    : `${affected} of ${count(status.components.length, "component")} affected`
+    : `${integerOrMissing(affected)} of ${integerOrMissing(status.components.length)} affected`
 }
 
-const Cells = (h: H, cells: {
-  readonly tone: string
-  readonly status: string
-  readonly components: string
-  readonly incidents: string
-}) => [
-  h.span.class("row__dot", `tone-${cells.tone}`).attr("aria-hidden", "true"),
-  h.span.class("row__status").children(cells.status),
-  h.span.class("row__cell").children(cells.components),
-  h.span.class("row__cell").children(cells.incidents)
-]
+const incidentsLabel = (status: ReportedStatus): string =>
+  status.incidents.length === 0 ? "No incidents" : count(status.incidents.length, "incident")
 
-// One provider's row. It owns no state yet: everything it shows is the
-// `reported` query's result, which the runtime keeps beside the (empty)
-// Model and re-renders on change. No message is involved.
 export const ProviderRowNoDeps = Html.component({
   name: "ProviderRow",
   props: Schema.Struct({ provider: Provider }),
+  // The row owns no state: what it shows is the `reported` query's result,
+  // which the runtime keeps beside the Model and re-renders on change.
   model: Schema.Null,
-  message: Schema.Never,
+  message: ProviderRowMessage,
   queries: {
     reported: { query: GetReportedStatus, args: ({ props }) => ({ provider: props.provider }) }
   }
 }).make({
   init: () => null,
-  update: ($) => $.model,
-  view: (h, _model) =>
-    h.li.class("row").children(
-      h.span.class("row__name").children(
-        h.strong(h.props.provider.name),
-        h.small(host(h.props.provider.statusUrl))
-      ),
-      ...AsyncResult.matchWithError(h.queries.reported, {
-        onInitial: () =>
-          Cells(h, { tone: "loading", status: "Loading…", components: missing, incidents: missing }),
-        onError: (error) =>
-          Cells(h, { tone: "error", status: errorLabel(error), components: missing, incidents: missing }),
-        onDefect: () =>
-          Cells(h, { tone: "error", status: "Something went wrong", components: missing, incidents: missing }),
-        onSuccess: ({ value }) =>
-          Cells(h, {
-            tone: indicatorTone(value.indicator),
-            status: value.description,
-            components: componentsLabel(value),
-            incidents: value.incidents.length === 0 ? "No incidents" : count(value.incidents.length, "incident")
-          })
-      })
-    )
+  update: {
+    ClickedRetry: ($) => $.run(RetryReportedStatus.make({ provider: $.props.provider }))
+  },
+  view: (h) => {
+    const { provider } = h.props
+    // Every state draws the same five cells, so the row never changes size
+    // when its data arrives or fails.
+    const row = (cells: {
+      readonly tone: string
+      readonly status: View.Input<ProviderRowMessage>
+      readonly components: View.Input<ProviderRowMessage>
+      readonly last: View.Input<ProviderRowMessage>
+      readonly alert?: boolean
+    }) =>
+      h.li.class("row").attr("aria-busy", cells.tone === "loading" ? "true" : "false").children(
+        h.span.class("row__name").children(
+          h.strong.attr("title", provider.name).children(provider.name),
+          h.small.attr("title", provider.statusUrl).children(host(provider.statusUrl))
+        ),
+        h.span.class("row__dot", `tone-${cells.tone}`).attr("aria-hidden", "true"),
+        h.span.class("row__status", cells.alert === true && "row__status--error")
+          .attr("role", cells.alert === true ? "alert" : "status")
+          .children(cells.status),
+        h.span.class("row__cell").children(cells.components),
+        h.span.class("row__cell", "row__cell--last").children(cells.last)
+      )
+
+    const skeleton = (width: string) => h.span.class("skeleton").style({ width })
+
+    return AsyncResult.matchWithError(h.queries.reported, {
+      onInitial: () =>
+        row({ tone: "loading", status: skeleton("60%"), components: skeleton("70%"), last: skeleton("80%") }),
+      onError: (error, { waiting }) =>
+        row({
+          tone: "error",
+          alert: true,
+          status: h.span.attr("title", error.url).children(errorLabel(error)),
+          components: missing,
+          last: h.button.class("retry").disabled(waiting)
+            .on("click", ProviderRowMessage.ClickedRetry())
+            .children(waiting ? "Retrying…" : "Retry")
+        }),
+      onDefect: () =>
+        row({ tone: "error", alert: true, status: "Something went wrong", components: missing, last: missing }),
+      onSuccess: ({ value }) =>
+        row({
+          tone: indicatorTone(value.indicator),
+          status: h.span.attr("title", value.description).children(value.description),
+          components: componentsLabel(value),
+          last: incidentsLabel(value)
+        })
+    })
+  }
 })
 
-// The row with its domain Layers provided: the query, and the Statuspage
-// implementation of the StatusSource it captures. `HttpClient` is left for
-// the entry module, since it's a platform Layer.
+// The row provides its own Commands and queries. Their `StatusSource` comes
+// from above: the dashboard decides whether status is live or a fixture.
 export const ProviderRow = ProviderRowNoDeps.pipe(
-  Component.provide(GetReportedStatus.layer.pipe(Layer.provide(StatuspageSource.layer)))
+  Component.provide([GetReportedStatus.layer, RetryReportedStatus.layer])
 )
+
+// A row before its provider is known, sized like a real one: the same five
+// cells, with bars where the text goes.
+export const RowSkeleton = <M>(h: Html.H<M>) =>
+  h.li.class("row").attr("aria-hidden", "true").children(
+    h.span.class("row__name").children(
+      h.span.class("skeleton").style({ width: "50%" }),
+      h.span.class("skeleton skeleton--small").style({ width: "70%" })
+    ),
+    h.span.class("row__dot", "tone-loading"),
+    h.span.class("skeleton").style({ width: "60%" }),
+    h.span.class("skeleton").style({ width: "70%" }),
+    h.span.class("skeleton").style({ width: "80%" })
+  )
