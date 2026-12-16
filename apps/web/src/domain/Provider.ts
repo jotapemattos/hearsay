@@ -29,3 +29,39 @@ export const statusPageOf = ({ kind, statusUrl }: Provider): StatusPage => ({ ki
 // The invalidation tag of every query that reads the provider list. A
 // Command that changes the list invalidates it, and those queries refetch.
 export const ProvidersTag = Query.Tag("providers")
+
+// A web address we can fetch: http or https, with a dotted host. Status
+// pages and probe targets are both checked with it.
+export const WebUrl = Schema.Trimmed.check(
+  Schema.makeFilter<string>((value) => {
+    const url = URL.parse(value)
+    return url !== null && (url.protocol === "https:" || url.protocol === "http:") && url.hostname.includes(".")
+      ? true
+      : "Use a full address, like https://status.example.com"
+  })
+)
+
+// What the add and edit form produces. The store gives it an id.
+export const ProviderDraft = Schema.Struct({
+  name: Schema.Trimmed.check(Schema.isNonEmpty(), Schema.isMaxLength(60)),
+  group: Schema.Trimmed.check(Schema.isNonEmpty(), Schema.isMaxLength(40)),
+  statusUrl: WebUrl,
+  probeUrl: Schema.optionalKey(WebUrl)
+})
+export type ProviderDraft = typeof ProviderDraft.Type
+
+// An id that reads like the name and isn't taken: "Fly.io" is "fly-io", and a
+// second "GitHub" is "github-2". Ids appear in URLs, so they stay readable.
+export const newProviderId = (name: string, taken: ReadonlyArray<string>): string => {
+  const base = name.normalize("NFKD").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") ||
+    "provider"
+  let id = base
+  for (let n = 2; taken.includes(id); n++) id = `${base}-${n}`
+  return id
+}
+
+// Reading or writing the saved list failed: storage full or blocked, or
+// what's saved no longer decodes.
+export class ProviderStoreError extends Schema.TaggedError<ProviderStoreError>()("ProviderStoreError", {
+  message: Schema.String
+}) {}

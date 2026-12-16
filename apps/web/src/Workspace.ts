@@ -1,4 +1,6 @@
+import { SaveProvider } from "#components/ProviderDialog"
 import { RetryReportedStatus } from "#components/ProviderRow"
+import { RemoveProvider } from "#components/RemoveProviderDialog"
 import { ListProviders } from "#queries/ListProviders"
 import { WatchProbes } from "#queries/WatchProbes"
 import { WatchReported } from "#queries/WatchReported"
@@ -46,7 +48,9 @@ export const Workspace = WorkspaceNoDeps.pipe(
       WatchReported.layer,
       WatchProbes.layer,
       AddDefaultProviders.layer,
-      RetryReportedStatus.layer
+      RetryReportedStatus.layer,
+      SaveProvider.layer,
+      RemoveProvider.layer
     ).pipe(Layer.provideMerge(Layer.merge(datasetLayer(props.dataset), Query.layer())))
   )
 )

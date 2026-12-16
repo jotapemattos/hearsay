@@ -1,4 +1,4 @@
-import { Provider, ProvidersTag } from "#domain/Provider"
+import { Provider, ProvidersTag, ProviderStoreError } from "#domain/Provider"
 import { Effect, Schema } from "effect"
 import { Query } from "effect/ui"
 import { ProviderStore } from "../providers/services/ProviderStore.ts"
@@ -9,6 +9,7 @@ export class ListProviders extends Query.Service<ListProviders>()(
   "providers/ListProviders",
   {
     success: Schema.Array(Provider),
+    error: ProviderStoreError,
     staleTime: "Infinity",
     tags: [ProvidersTag]
   }

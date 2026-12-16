@@ -1,3 +1,5 @@
+import { ProviderDialog } from "#components/ProviderDialog"
+import { RemoveProviderDialog } from "#components/RemoveProviderDialog"
 import { TimelineBars } from "#components/TimelineBars"
 import {
   count,
@@ -11,18 +13,18 @@ import {
   uptimeLabel
 } from "#components/format"
 import type { ObservedStatus, ReportedTimeline } from "#domain/Observation"
-import { type Provider, statusPageOf } from "#domain/Provider"
+import { type Provider, type ProviderStoreError, statusPageOf } from "#domain/Provider"
 import { isSilentOutage, latencies, latestReport, uptime } from "#domain/Signals"
 import { ListProviders } from "#queries/ListProviders"
 import { WatchProbes } from "#queries/WatchProbes"
 import { WatchReported } from "#queries/WatchReported"
-import { Schema } from "effect"
+import { Array, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
-import { Head } from "effect/ui"
+import { Command, Head, Router, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { AppRoute } from "../../routes.ts"
 
-const providerOf = (result: AsyncResult.AsyncResult<ReadonlyArray<Provider>, never>, id: string) =>
+const providerOf = (result: AsyncResult.AsyncResult<ReadonlyArray<Provider>, ProviderStoreError>, id: string) =>
   AsyncResult.isSuccess(result) ? result.value.find((provider) => provider.id === id) : undefined
 
 const reportedBars = (timeline: ReportedTimeline) =>
@@ -45,11 +47,20 @@ const observedBars = (observed: ObservedStatus) => {
   )
 }
 
+export const ProviderPageMessage = UiSchema.TaggedEnum({
+  SavedProvider: {},
+  RemovedProvider: {}
+})
+
+// This page navigates, so it wraps the routes with `Router.navigable` for
+// typed `push` and `replace` Commands.
+const AppNavigation = Router.navigable(AppRoute)
+
 export const ProviderPage = Html.component({
   name: "ProviderPage",
   props: Schema.Struct({ id: Schema.String }),
   model: Schema.Null,
-  message: Schema.Never,
+  message: ProviderPageMessage,
   // The timelines are the same entries the dashboard watches, so arriving
   // here shows the history at once and starts no new poll loop.
   queries: {
@@ -71,7 +82,13 @@ export const ProviderPage = Html.component({
   }
 }).make({
   init: () => null,
-  update: ($) => $.model,
+  update: {
+    // The list refetches by itself. A changed URL changes the query args, so
+    // the timelines switch to the new page's on their own.
+    SavedProvider: ($) => $.model,
+    // `replace`, not `push`: Back shouldn't return to a page that's gone.
+    RemovedProvider: ($) => $.run(AppNavigation.Index.replace().pipe(Command.asNoop))
+  },
   head: ({ props, queries }) => [Head.title(providerOf(queries.providers, props.id)?.name ?? "Provider")],
   view: (h) => {
     const provider = providerOf(h.queries.providers, h.props.id)
@@ -90,7 +107,26 @@ export const ProviderPage = Html.component({
     return h.article.class("detail").children(
       back,
       h.header.class("detail__header").children(
-        h.h2.attr("title", provider.name).children(provider.name),
+        h.div.class("detail__title").children(
+          h.h2.attr("title", provider.name).children(provider.name),
+          h.div.class("detail__actions").children(
+            ProviderDialog(h, {
+              key: "edit-provider",
+              props: {
+                provider,
+                groups: AsyncResult.isSuccess(h.queries.providers)
+                  ? Array.dedupe(h.queries.providers.value.map(({ group }) => group))
+                  : []
+              },
+              onEmit: { Saved: () => ProviderPageMessage.SavedProvider() }
+            }),
+            RemoveProviderDialog(h, {
+              key: "remove-provider",
+              props: { provider },
+              onEmit: { Removed: () => ProviderPageMessage.RemovedProvider() }
+            })
+          )
+        ),
         h.p.class("muted").children(
           h.a.attrs({ href: provider.statusUrl, target: "_blank", rel: "noreferrer" }).children(host(provider.statusUrl)),
           ` · ${provider.group}`
