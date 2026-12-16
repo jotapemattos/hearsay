@@ -40,11 +40,102 @@ body {
   color: var(--muted);
 }
 
+/* Empty state */
+
+.empty {
+  padding: 64px 0;
+  max-width: 32rem;
+}
+
+.empty h2 {
+  margin: 0 0 8px;
+  font-size: 24px;
+  letter-spacing: -0.01em;
+}
+
+.empty p {
+  margin: 0 0 24px;
+  color: var(--muted);
+}
+
+.button {
+  font: inherit;
+  font-weight: 600;
+  padding: 10px 18px;
+  border: 0;
+  border-radius: 8px;
+  color: #ffffff;
+  background: var(--ink);
+  cursor: pointer;
+}
+
+.button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* Dev toggle */
+
+.dev-toggle {
+  display: inline-flex;
+  gap: 4px;
+  margin: -16px 0 32px;
+  padding: 4px;
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+}
+
+.dev-toggle button {
+  font: inherit;
+  font-size: 13px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.dev-toggle button[aria-pressed="true"] {
+  background: var(--ink);
+  color: #ffffff;
+}
+
 .rows {
   margin: 0;
   padding: 0;
   list-style: none;
   border-top: 1px solid var(--line);
+}
+
+/* Groups */
+
+.group + .group {
+  margin-top: 40px;
+}
+
+.group__header {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  min-width: 0;
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.group__name {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.group__count {
+  flex-shrink: 0;
+  color: var(--muted);
+  font-weight: 400;
 }
 
 /* Fixed columns never shrink; the flexible ones get `minmax(0, …)` so long
@@ -79,6 +170,51 @@ body {
 .row__name small,
 .row__cell {
   color: var(--muted);
+}
+
+.row__cell--last {
+  text-align: right;
+}
+
+.row__status--error {
+  color: var(--critical);
+}
+
+.retry {
+  font: inherit;
+  padding: 4px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #ffffff;
+  cursor: pointer;
+}
+
+.retry:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+
+/* Skeletons take the line height of the text they stand in for, so the row
+   keeps its size when the data arrives. */
+.skeleton {
+  display: block;
+  height: 0.9em;
+  margin: 0.25em 0;
+  border-radius: 4px;
+  background: #eeeeee;
+  animation: pulse 1.2s ease-in-out infinite;
+}
+
+.skeleton--small {
+  height: 0.75em;
+}
+
+@keyframes pulse {
+  50% { opacity: 0.5; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton { animation: none; }
 }
 
 .row__dot {
