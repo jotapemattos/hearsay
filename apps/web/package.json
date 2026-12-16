@@ -4,9 +4,7 @@
   "private": true,
   "type": "module",
   "imports": {
-    "#components/*": "./src/components/*.ts",
-    "#domain/*": "./src/domain/*.ts",
-    "#queries/*": "./src/queries/*.ts"
+    "#components/*": "./src/components/*.ts"
   },
   "scripts": {
     "dev": "vite",
@@ -17,7 +15,8 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "effect": "4.2.1"
+    "effect": "4.2.1",
+    "@hearsay/core": "workspace:*"
   },
   "devDependencies": {
     "@effect/vitest": "4.2.1",

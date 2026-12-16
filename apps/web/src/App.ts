@@ -1,7 +1,7 @@
 import { Schema } from "effect"
 import { Head, Router, UiSchema } from "effect/ui"
 import { Html, HtmlHead } from "effect/ui/html"
-import { Dataset } from "./dev/Dataset.ts"
+import { Dataset } from "@hearsay/core/datasets/Dataset"
 import { AppRoute } from "./routes.ts"
 import { Workspace } from "./Workspace.ts"
 

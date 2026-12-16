@@ -11,13 +11,13 @@ import {
   sinceLabel,
   timeLabel,
   uptimeLabel
-} from "#components/format"
-import type { ObservedStatus, ReportedTimeline } from "#domain/Observation"
-import { type Provider, type ProviderStoreError, statusPageOf } from "#domain/Provider"
-import { isSilentOutage, latencies, latestReport, uptime } from "#domain/Signals"
-import { ListProviders } from "#queries/ListProviders"
-import { WatchProbes } from "#queries/WatchProbes"
-import { WatchReported } from "#queries/WatchReported"
+} from "@hearsay/core/format"
+import type { ObservedStatus, ReportedTimeline } from "@hearsay/core/domain/Observation"
+import { type Provider, type ProviderStoreError, statusPageOf } from "@hearsay/core/domain/Provider"
+import { isSilentOutage, latencies, latestReport, uptime } from "@hearsay/core/domain/Signals"
+import { ListProviders } from "@hearsay/core/queries/ListProviders"
+import { WatchProbes } from "@hearsay/core/queries/WatchProbes"
+import { WatchReported } from "@hearsay/core/queries/WatchReported"
 import { Array, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { Command, Head, Router, UiSchema } from "effect/ui"

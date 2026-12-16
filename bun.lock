@@ -14,6 +14,7 @@
       "name": "@hearsay/web",
       "version": "0.0.0",
       "dependencies": {
+        "@hearsay/core": "workspace:*",
         "effect": "4.2.1",
       },
       "devDependencies": {
@@ -22,9 +23,22 @@
         "vitest": "5.1.2",
       },
     },
+    "packages/core": {
+      "name": "@hearsay/core",
+      "version": "0.0.0",
+      "dependencies": {
+        "effect": "4.2.1",
+      },
+      "devDependencies": {
+        "@effect/vitest": "4.2.1",
+        "vitest": "5.1.2",
+      },
+    },
   },
   "packages": {
     "@effect/vitest": ["@effect/vitest@4.2.1", "", { "peerDependencies": { "effect": "^4.2.1", "vitest": ">=5.0.0 <6.0.0" } }, "sha512-7F/u/v1xbegPssiyTjGUzpFe2U0V/+jJ4I0KgPPjdc4HNHb35fDPJBWd57Ok8GdT2EDF9n8DIa6EHMcFCCFQfg=="],
+
+    "@hearsay/core": ["@hearsay/core@workspace:packages/core"],
 
     "@hearsay/web": ["@hearsay/web@workspace:apps/web"],
 

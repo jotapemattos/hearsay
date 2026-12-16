@@ -1,9 +1,9 @@
-import { Provider, ProvidersTag } from "#domain/Provider"
+import { Provider, ProvidersTag } from "@hearsay/core/domain/Provider"
 import { Effect, Schema } from "effect"
 import { Command, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { AlertDialog } from "effect/ui/kit"
-import { ProviderStore } from "../providers/services/ProviderStore.ts"
+import { ProviderStore } from "@hearsay/core/providers/services/ProviderStore"
 
 export const RemoveProviderDialogMessage = UiSchema.TaggedEnum({
   RequestedOpenRemoveDialog: {},

@@ -1,8 +1,8 @@
-import { type Provider, ProviderStoreError } from "#domain/Provider"
+import { type Provider, ProviderStoreError } from "@hearsay/core/domain/Provider"
 import { assert, describe, it, layer } from "@effect/vitest"
 import { Effect, Layer } from "effect"
 import { Story } from "effect/ui/testing"
-import { ProviderStore } from "../providers/services/ProviderStore.ts"
+import { ProviderStore } from "@hearsay/core/providers/services/ProviderStore"
 import { ProviderDialog, ProviderDialogEvents, ProviderDialogMessage, SaveProvider } from "./ProviderDialog.ts"
 
 const github: Provider = {

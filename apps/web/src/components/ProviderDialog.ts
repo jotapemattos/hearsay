@@ -1,9 +1,9 @@
-import { newProviderId, Provider, ProviderDraft, ProvidersTag, WebUrl } from "#domain/Provider"
+import { newProviderId, Provider, ProviderDraft, ProvidersTag, WebUrl } from "@hearsay/core/domain/Provider"
 import { Effect, Option, Schema } from "effect"
 import { Command, UiSchema, Validation } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { Button, Dialog, DialogDismissReason, Field, Form, Input } from "effect/ui/kit"
-import { ProviderStore } from "../providers/services/ProviderStore.ts"
+import { ProviderStore } from "@hearsay/core/providers/services/ProviderStore"
 
 const isWebUrl = Schema.is(WebUrl)
 

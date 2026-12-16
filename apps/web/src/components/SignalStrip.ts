@@ -1,5 +1,5 @@
-import type { Provider } from "#domain/Provider"
-import { silentOutage } from "#domain/Signals"
+import type { Provider } from "@hearsay/core/domain/Provider"
+import { silentOutage } from "@hearsay/core/domain/Signals"
 import type { Html } from "effect/ui/html"
 import { AppRoute } from "../routes.ts"
 

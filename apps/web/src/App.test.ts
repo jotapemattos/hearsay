@@ -7,7 +7,7 @@ import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing"
 import { Locator, TestHost } from "effect/ui/testing"
 import { App } from "./App.ts"
 import { AppRoute } from "./routes.ts"
-import { FakeNetwork, json, summary } from "./testing/FakeNetwork.ts"
+import { FakeNetwork, json, summary } from "@hearsay/core/testing/FakeNetwork"
 
 // Every status page says all is well and every probe target answers, except
 // GitHub's API, which fails from the start: a silent outage.

@@ -17,14 +17,19 @@ Read these before writing Effect or Effect UI code. They match the installed ver
 
 ## Layout
 
-Bun workspace. `apps/web` is the browser app. A backend app (e.g. a Cloudflare Worker proxy) goes in `apps/` only once it's needed. Shared lint and TypeScript config live at the root (`tsconfig.base.json`).
+Bun workspace. Shared lint and TypeScript config live at the root (`tsconfig.base.json`).
+
+- `packages/core` (`@hearsay/core`): everything that imports no host: domain Schemas, status sources, the prober, timelines, the provider store, queries, formatting, the dev datasets and test fakes.
+- `apps/web`: the browser app (components, pages, routes, Commands that answer with its components' messages).
+- `apps/tui`: the terminal app on `@effect/ui-opentui`. Needs Bun 1.3.14+.
+- A backend app (e.g. a Cloudflare Worker proxy) goes in `apps/` only once it's needed.
 
 ## Commands
 
-Run from the root: `bun run dev`, `bun run build`, `bun run check` (tsc in every workspace), `bun run lint` (oxlint).
+Run from the root: `bun run dev`, `bun run build`, `bun run check` (tsc in every workspace), `bun run lint` (oxlint), `bun run test` (vitest in every workspace).
 
 ## Conventions
 
-- Inside an app, layout follows the Effect UI guides: `src/domain` (Schemas, errors), `src/queries`, `src/components`, features under `src/<feature>/services`. Import `domain`, `queries` and `components` via `#domain/*`, `#queries/*` and `#components/*`.
+- Layout follows the Effect UI guides: `src/domain` (Schemas, errors), `src/queries`, `src/components`, features under `src/<feature>/services`. Shared code lives in `packages/core`, where `#domain/*` and `#queries/*` resolve. Apps import it as `@hearsay/core/<path>`, and their own components via `#components/*`.
 - Everything crossing a boundary (HTTP, form input, Model, Messages) is a Schema.
 - Components provide their own domain Layers with `Component.provide`; `src/main.ts` provides only platform Layers.

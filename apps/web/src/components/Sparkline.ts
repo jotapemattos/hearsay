@@ -1,4 +1,4 @@
-import { timelineLength } from "#domain/Observation"
+import { timelineLength } from "@hearsay/core/domain/Observation"
 import type { Html } from "effect/ui/html"
 
 const width = 80
