@@ -18,6 +18,14 @@ export const Provider = Schema.Struct({
 })
 export type Provider = typeof Provider.Type
 
+// Where a provider's claim is read: all a status source needs. Queries take
+// this rather than the whole provider, so renaming a provider keeps its
+// stream and history, while pointing it at another page starts fresh ones.
+export const StatusPage = Schema.Struct({ kind: ProviderKind, statusUrl: Schema.String })
+export type StatusPage = typeof StatusPage.Type
+
+export const statusPageOf = ({ kind, statusUrl }: Provider): StatusPage => ({ kind, statusUrl })
+
 // The invalidation tag of every query that reads the provider list. A
 // Command that changes the list invalidates it, and those queries refetch.
 export const ProvidersTag = Query.Tag("providers")

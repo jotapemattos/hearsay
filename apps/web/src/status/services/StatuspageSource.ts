@@ -1,4 +1,4 @@
-import type { Provider } from "#domain/Provider"
+import type { StatusPage } from "#domain/Provider"
 import { ComponentStatus, Indicator, type ReportedStatus } from "#domain/ReportedStatus"
 import { Context, Duration, Effect, Layer, Schema } from "effect"
 import { HttpClient, HttpClientResponse } from "effect/http"
@@ -61,8 +61,8 @@ const toReportedStatus = (summary: SummaryJson): ReportedStatus => ({
   updatedAt: summary.page.updated_at
 })
 
-export const summaryUrl = (provider: Provider): string =>
-  `${provider.statusUrl.replace(/\/+$/u, "")}/api/v2/summary.json`
+export const summaryUrl = (page: StatusPage): string =>
+  `${page.statusUrl.replace(/\/+$/u, "")}/api/v2/summary.json`
 
 // The source for providers whose page is hosted on Atlassian Statuspage,
 // which covers most of them (GitHub, Vercel, Cloudflare, npm…).
@@ -74,8 +74,8 @@ export class StatuspageSource extends Context.Service<StatuspageSource, StatusRe
     Effect.gen(function*() {
       const client = (yield* HttpClient.HttpClient).pipe(HttpClient.filterStatusOk)
 
-      const reported = Effect.fn("StatuspageSource.reported")(function*(provider: Provider) {
-        const url = summaryUrl(provider)
+      const reported = Effect.fn("StatuspageSource.reported")(function*(page: StatusPage) {
+        const url = summaryUrl(page)
         return yield* client.get(url).pipe(
           Effect.flatMap(HttpClientResponse.schemaBodyJson(SummaryJson)),
           Effect.timeout(timeout),

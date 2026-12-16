@@ -74,9 +74,10 @@ const succeed = (status: ReportedStatus): Effect.Effect<ReportedStatus, FetchErr
 
 const fail = (error: FetchError): Effect.Effect<ReportedStatus, FetchError> => Effect.fail(error)
 
-// Keyed by provider id. "never-loads" is missing on purpose: the fixture
-// source never answers it, so its row stays a skeleton.
-export const worstCaseAnswers: ReadonlyMap<string, Effect.Effect<ReportedStatus, FetchError>> = new Map([
+// Written by provider id, served by status page URL. "never-loads" is
+// missing on purpose: the fixture source never answers it, so its row stays
+// a skeleton.
+const answersById: ReadonlyMap<string, Effect.Effect<ReportedStatus, FetchError>> = new Map([
   ["long-name", succeed({
     ...ok,
     indicator: "minor",
@@ -113,6 +114,12 @@ export const worstCaseAnswers: ReadonlyMap<string, Effect.Effect<ReportedStatus,
   ["network-error", fail(new NetworkError({ url: "https://status.unreachable.example/api/v2/summary.json", message: "Failed to fetch" }))],
   ["decode-error", fail(new DecodeError({ url: "https://status.moved.example/api/v2/summary.json", message: "Expected an object" }))]
 ])
+
+const statusUrlOf = (id: string): string => worstCaseProviders.find((provider) => provider.id === id)?.statusUrl ?? id
+
+export const worstCaseAnswers: ReadonlyMap<string, Effect.Effect<ReportedStatus, FetchError>> = new Map(
+  [...answersById].map(([id, answer]) => [statusUrlOf(id), answer])
+)
 
 // What each probe answers with from now on, keyed by probe URL.
 const timedOut = (id: string) => new Timeout({ url: probeUrl(id), afterMillis: 10_000 })
@@ -157,7 +164,7 @@ const seedProbes = (id: string): ReadonlyArray<ProbeResult> =>
   })
 
 const seedReported = (id: string): ReadonlyArray<ReportSample> => {
-  const answer = worstCaseAnswers.get(id)
+  const answer = answersById.get(id)
   if (id !== "outage" || answer === undefined) return []
   // Outage Co escalates: operational, then minor, then the current outage.
   return Array.from({ length: seedLength }, (_, i): ReportSample => ({
@@ -171,7 +178,10 @@ const seedReported = (id: string): ReadonlyArray<ReportSample> => {
   }))
 }
 
+// Timelines are kept by URL, like the live ones.
 export const worstCaseSeed = {
-  probes: new Map(worstCaseProviders.filter(({ id }) => id !== "never-loads").map(({ id }) => [id, seedProbes(id)])),
-  reported: new Map([["outage", seedReported("outage")]])
+  probes: new Map(
+    worstCaseProviders.filter(({ id }) => id !== "never-loads").map(({ id }) => [probeUrl(id), seedProbes(id)])
+  ),
+  reported: new Map([[statusUrlOf("outage"), seedReported("outage")]])
 }

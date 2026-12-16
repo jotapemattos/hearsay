@@ -11,7 +11,7 @@ import {
   uptimeLabel
 } from "#components/format"
 import type { ObservedStatus, ReportedTimeline } from "#domain/Observation"
-import type { Provider } from "#domain/Provider"
+import { type Provider, statusPageOf } from "#domain/Provider"
 import { isSilentOutage, latencies, latestReport, uptime } from "#domain/Signals"
 import { ListProviders } from "#queries/ListProviders"
 import { WatchProbes } from "#queries/WatchProbes"
@@ -58,14 +58,14 @@ export const ProviderPage = Html.component({
       query: WatchReported,
       args: ({ props, queries }) => {
         const provider = providerOf(queries.providers, props.id)
-        return provider === undefined ? undefined : { provider }
+        return provider === undefined ? undefined : { page: statusPageOf(provider) }
       }
     },
     observed: {
       query: WatchProbes,
       args: ({ props, queries }) => {
         const provider = providerOf(queries.providers, props.id)
-        return provider?.probeUrl === undefined ? undefined : { providerId: provider.id, url: provider.probeUrl }
+        return provider?.probeUrl === undefined ? undefined : { url: provider.probeUrl }
       }
     }
   }

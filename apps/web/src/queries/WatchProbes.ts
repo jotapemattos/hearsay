@@ -18,21 +18,22 @@ export const toProbeResult = (probe: Effect.Effect<number, FetchError>): Effect.
   })
 
 // What we see when we check a provider's service ourselves, polled on a
-// Schedule. Same shape as `WatchReported`; see there for why it's a stream.
+// Schedule, and kept by URL. Same shape as `WatchReported`; see there for
+// why it's a stream.
 export class WatchProbes extends Query.StreamService<WatchProbes>()("probes/WatchProbes", {
-  args: { providerId: Schema.String, url: Schema.String },
+  args: { url: Schema.String },
   success: ObservedStatus
 }) {
   static readonly layer = this.toLayer(
     Effect.gen(function*() {
       const prober = yield* Prober
       const timelines = yield* Timelines
-      return ({ providerId, url }) =>
+      return ({ url }) =>
         Stream.unwrap(
           Effect.gen(function*() {
-            const past = yield* timelines.probes(providerId)
+            const past = yield* timelines.probes(url)
             const polls = Stream.fromEffectSchedule(toProbeResult(prober.probe(url)), probeEvery).pipe(
-              Stream.mapEffect((probe) => timelines.recordProbe(providerId, probe))
+              Stream.mapEffect((probe) => timelines.recordProbe(url, probe))
             )
             return past.length === 0 ? polls : Stream.concat(Stream.make(past), polls)
           })

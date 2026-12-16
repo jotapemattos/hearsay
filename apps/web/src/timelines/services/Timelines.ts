@@ -6,7 +6,7 @@ export interface Seed {
   readonly probes?: ReadonlyMap<string, ReadonlyArray<ProbeResult>>
 }
 
-// Each provider's recent samples, by provider id. The polling streams write
+// Recent samples of each status page and probe target, by URL. The polling streams write
 // here and start from here, so a restarted stream (Retry, or one reopened
 // after nobody watched it for a while) continues the timeline instead of
 // starting an empty one.

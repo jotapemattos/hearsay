@@ -1,7 +1,7 @@
 import { ProviderRow, RowSkeleton } from "#components/ProviderRow"
 import { SignalStrip } from "#components/SignalStrip"
 import { count } from "#components/format"
-import { type Provider, ProvidersTag } from "#domain/Provider"
+import { type Provider, ProvidersTag, statusPageOf } from "#domain/Provider"
 import { isSilentOutage, latestReport, looksLikeItsMe } from "#domain/Signals"
 import { ListProviders } from "#queries/ListProviders"
 import { WatchProbes } from "#queries/WatchProbes"
@@ -47,13 +47,13 @@ export const DashboardPage = Html.component({
     // They feed the strip above the rows.
     reported: {
       queryMany: WatchReported,
-      args: ({ queries }) => providersOf(queries.providers).map((provider) => ({ provider }))
+      args: ({ queries }) => providersOf(queries.providers).map((provider) => ({ page: statusPageOf(provider) }))
     },
     observed: {
       queryMany: WatchProbes,
       args: ({ queries }) =>
         providersOf(queries.providers).flatMap((provider) =>
-          provider.probeUrl === undefined ? [] : [{ providerId: provider.id, url: provider.probeUrl }]
+          provider.probeUrl === undefined ? [] : [{ url: provider.probeUrl }]
         )
     }
   }
@@ -65,15 +65,23 @@ export const DashboardPage = Html.component({
     FailedRow: ($) => $.model
   },
   view: (h) => {
-    const reports = h.queries.reported.map(({ result }) =>
-      AsyncResult.isSuccess(result) ? latestReport(result.value) : undefined
-    )
-    const silent = h.queries.reported.flatMap(({ args, result }) => {
-      const observed = h.queries.observed.find((entry) => entry.args.providerId === args.provider.id)?.result
-      return AsyncResult.isSuccess(result) && observed !== undefined && AsyncResult.isSuccess(observed) &&
-          isSilentOutage(result.value, observed.value)
-        ? [args.provider]
-        : []
+    const providers = providersOf(h.queries.providers)
+    const reportOf = (provider: Provider) => {
+      const result = h.queries.reported.find(({ args }) => args.page.statusUrl === provider.statusUrl)?.result
+      return result !== undefined && AsyncResult.isSuccess(result) ? result.value : undefined
+    }
+    const observedOf = (provider: Provider) => {
+      const result = h.queries.observed.find(({ args }) => args.url === provider.probeUrl)?.result
+      return result !== undefined && AsyncResult.isSuccess(result) ? result.value : undefined
+    }
+    const reports = providers.map((provider) => {
+      const reported = reportOf(provider)
+      return reported === undefined ? undefined : latestReport(reported)
+    })
+    const silent = providers.filter((provider) => {
+      const reported = reportOf(provider)
+      const observed = observedOf(provider)
+      return reported !== undefined && observed !== undefined && isSilentOutage(reported, observed)
     })
 
     return AsyncResult.match(h.queries.providers, {

@@ -1,6 +1,6 @@
 import { isSilentOutage, latencies, latestProbe, latestReport, uptime } from "#domain/Signals"
 import type { ObservedStatus } from "#domain/Observation"
-import { Provider } from "#domain/Provider"
+import { Provider, StatusPage, statusPageOf } from "#domain/Provider"
 import type { ReportedStatus } from "#domain/ReportedStatus"
 import { WatchProbes } from "#queries/WatchProbes"
 import { WatchReported } from "#queries/WatchReported"
@@ -24,8 +24,8 @@ export type ProviderRowMessage = typeof ProviderRowMessage.Type
 export class RetryReportedStatus extends Command.Service<RetryReportedStatus>()(
   "status/RetryReportedStatus",
   {
-    args: { provider: Provider },
-    invalidates: ({ provider }) => [WatchReported.entry({ provider })]
+    args: { page: StatusPage },
+    invalidates: ({ page }) => [WatchReported.entry({ page })]
   }
 ) {
   static readonly layer = this.toLayer(Effect.succeed(() => Effect.void))
@@ -39,7 +39,7 @@ const skeleton = <M>(h: Html.H<M>, width: string) => h.span.class("skeleton").st
 // The probe query is disabled, so `Initial` and not waiting, for a provider
 // without a probe URL.
 const probeArgs = (provider: Provider) =>
-  provider.probeUrl === undefined ? undefined : { providerId: provider.id, url: provider.probeUrl }
+  provider.probeUrl === undefined ? undefined : { url: provider.probeUrl }
 
 // One provider's row. It owns no state: what it shows is derived from its two
 // timelines, which the runtime keeps beside the (empty) Model.
@@ -49,13 +49,13 @@ export const ProviderRow = Html.component({
   model: Schema.Null,
   message: ProviderRowMessage,
   queries: {
-    reported: { query: WatchReported, args: ({ props }) => ({ provider: props.provider }) },
+    reported: { query: WatchReported, args: ({ props }) => ({ page: statusPageOf(props.provider) }) },
     observed: { query: WatchProbes, args: ({ props }) => probeArgs(props.provider) }
   }
 }).make({
   init: () => null,
   update: {
-    ClickedRetry: ($) => $.run(RetryReportedStatus.make({ provider: $.props.provider }))
+    ClickedRetry: ($) => $.run(RetryReportedStatus.make({ page: statusPageOf($.props.provider) }))
   },
   view: (h) => {
     const { provider } = h.props

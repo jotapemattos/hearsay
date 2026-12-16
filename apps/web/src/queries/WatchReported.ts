@@ -1,6 +1,6 @@
 import type { FetchError } from "#domain/FetchError"
 import { ReportedTimeline, type ReportSample } from "#domain/Observation"
-import { Provider } from "#domain/Provider"
+import { StatusPage } from "#domain/Provider"
 import type { ReportedStatus } from "#domain/ReportedStatus"
 import { DateTime, Effect, Schedule, Stream } from "effect"
 import { Query } from "effect/ui"
@@ -23,26 +23,27 @@ export const toReportSample = (
       : { _tag: "ReportFailed", at, error: result.failure }
   })
 
-// What a provider's status page has been saying, polled on a Schedule.
+// What a status page has been saying, polled on a Schedule.
 //
 // A stream query rather than a query with `refetchInterval`: Effect UI stops
 // refetch intervals while the browser is offline, and offline is exactly
 // what hearsay needs to see. Every watcher of a provider (its row, its
 // detail page, the silent-outage strip) shares one stream and one poll loop.
+// The timeline is kept by page URL: providers sharing a page share it.
 export class WatchReported extends Query.StreamService<WatchReported>()("status/WatchReported", {
-  args: { provider: Provider },
+  args: { page: StatusPage },
   success: ReportedTimeline
 }) {
   static readonly layer = this.toLayer(
     Effect.gen(function*() {
       const source = yield* StatusSource
       const timelines = yield* Timelines
-      return ({ provider }) =>
+      return ({ page }) =>
         Stream.unwrap(
           Effect.gen(function*() {
-            const past = yield* timelines.reported(provider.id)
-            const polls = Stream.fromEffectSchedule(toReportSample(source.reported(provider)), reportedEvery).pipe(
-              Stream.mapEffect((sample) => timelines.recordReported(provider.id, sample))
+            const past = yield* timelines.reported(page.statusUrl)
+            const polls = Stream.fromEffectSchedule(toReportSample(source.reported(page)), reportedEvery).pipe(
+              Stream.mapEffect((sample) => timelines.recordReported(page.statusUrl, sample))
             )
             return past.length === 0 ? polls : Stream.concat(Stream.make(past), polls)
           })

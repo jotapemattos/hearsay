@@ -20,7 +20,7 @@ export class StatusSource extends Context.Service<StatusSource, StatusReporter>(
         statuspage: yield* StatuspageSource
       } satisfies Record<ProviderKind, StatusReporter>
       return StatusSource.of({
-        reported: (provider) => sources[provider.kind].reported(provider)
+        reported: (page) => sources[page.kind].reported(page)
       })
     })
   )
@@ -29,16 +29,16 @@ export class StatusSource extends Context.Service<StatusSource, StatusReporter>(
   // only an `HttpClient`, which the entry module provides.
   static readonly layerLive = StatusSource.layer.pipe(Layer.provide(StatuspageSource.layer))
 
-  // Answers from a table instead of the network, for the dev fixtures and
-  // tests. A provider missing from the table never answers, so its row
-  // stays in its loading state.
+  // Answers from a table keyed by status page URL instead of the network,
+  // for the dev fixtures and tests. A page missing from the table never
+  // answers, so its row stays in its loading state.
   static readonly layerFixture = (
     answers: ReadonlyMap<string, Effect.Effect<ReportedStatus, FetchError>>
   ) =>
     Layer.succeed(
       StatusSource,
       StatusSource.of({
-        reported: (provider) => answers.get(provider.id) ?? Effect.never
+        reported: (page) => answers.get(page.statusUrl) ?? Effect.never
       })
     )
 }
