@@ -1,5 +1,6 @@
 import { DecodeError, type FetchError, HttpError, NetworkError, Timeout } from "#domain/FetchError"
 import type { Provider } from "#domain/Provider"
+import type { ProbeResult, ReportSample } from "#domain/Observation"
 import type { ComponentStatus, Incident, ReportedStatus } from "#domain/ReportedStatus"
 import { DateTime, Effect } from "effect"
 
@@ -14,8 +15,11 @@ const provider = (id: string, name: string, group: string, statusUrl: string): P
   name,
   group,
   kind: "statuspage",
-  statusUrl
+  statusUrl,
+  probeUrl: `https://${id}.probe.example`
 })
+
+const probeUrl = (id: string) => `https://${id}.probe.example`
 
 const longGroup = "infrastructure that the whole company quietly depends on every single day"
 
@@ -31,6 +35,8 @@ export const worstCaseProviders: ReadonlyArray<Provider> = [
   provider("huge-counts", "Mega Cloud", longGroup, "https://status.megacloud.example"),
   provider("outage", "Outage Co", "work", "https://status.outage.example"),
   provider("maintenance", "Maintenance Co", "work", "https://status.maintenance.example"),
+  provider("silent", "Silent Co", "work", "https://status.silent.example"),
+  provider("zero-uptime", "Zero Uptime Co", "work", "https://status.zero.example"),
   provider("timeout", "Slow Status Page", "failures", "https://status.slow.example"),
   provider("http-error", "Broken Status Page", "failures", "https://status.broken.example"),
   provider("network-error", "Unreachable Status Page", "failures", "https://status.unreachable.example"),
@@ -100,8 +106,72 @@ export const worstCaseAnswers: ReadonlyMap<string, Effect.Effect<ReportedStatus,
     ]
   })],
   ["maintenance", succeed({ ...ok, indicator: "maintenance", description: "Service Under Maintenance" })],
+  ["silent", succeed(ok)],
+  ["zero-uptime", succeed(ok)],
   ["timeout", fail(new Timeout({ url: "https://status.slow.example/api/v2/summary.json", afterMillis: 10_000 }))],
   ["http-error", fail(new HttpError({ url: "https://status.broken.example/api/v2/summary.json", status: 503 }))],
   ["network-error", fail(new NetworkError({ url: "https://status.unreachable.example/api/v2/summary.json", message: "Failed to fetch" }))],
   ["decode-error", fail(new DecodeError({ url: "https://status.moved.example/api/v2/summary.json", message: "Expected an object" }))]
 ])
+
+// What each probe answers with from now on, keyed by probe URL.
+const timedOut = (id: string) => new Timeout({ url: probeUrl(id), afterMillis: 10_000 })
+
+export const worstCaseProbeAnswers: ReadonlyMap<string, Effect.Effect<number, FetchError>> = new Map<
+  string,
+  Effect.Effect<number, FetchError>
+>([
+  ...worstCaseProviders
+    .filter(({ id }) => !["silent", "zero-uptime", "never-loads", "huge-counts"].includes(id))
+    .map(({ id }) => [probeUrl(id), Effect.succeed(120)] as const),
+  [probeUrl("huge-counts"), Effect.succeed(98_765)],
+  [probeUrl("silent"), Effect.fail(new HttpError({ url: probeUrl("silent"), status: 503 }))],
+  [probeUrl("zero-uptime"), Effect.fail(timedOut("zero-uptime"))]
+])
+
+// Nineteen samples already recorded per provider, so sparklines and
+// timelines are full the moment the fixture opens. The first live sample
+// makes twenty.
+const seedLength = 19
+const seedAt = (i: number) => DateTime.subtract(at, { seconds: 30 * (seedLength - i) })
+
+const seedProbes = (id: string): ReadonlyArray<ProbeResult> =>
+  Array.from({ length: seedLength }, (_, i): ProbeResult => {
+    const when = seedAt(i)
+    switch (id) {
+      case "zero-uptime":
+        return { _tag: "ProbeFailed", at: when, error: timedOut(id) }
+      case "silent":
+        // Fine at first, then failing: the silent outage starts mid-timeline.
+        return i < 12
+          ? { _tag: "ProbeOk", at: when, latencyMillis: 90 + (i % 4) * 10 }
+          : { _tag: "ProbeFailed", at: when, error: new HttpError({ url: probeUrl(id), status: 503 }) }
+      case "huge-counts":
+        return { _tag: "ProbeOk", at: when, latencyMillis: 60_000 + i * 2_000 }
+      default:
+        // A jagged but healthy line, with one failure in the middle.
+        return i === 9
+          ? { _tag: "ProbeFailed", at: when, error: new NetworkError({ url: probeUrl(id), message: "Failed to fetch" }) }
+          : { _tag: "ProbeOk", at: when, latencyMillis: 80 + ((i * 37) % 90) }
+    }
+  })
+
+const seedReported = (id: string): ReadonlyArray<ReportSample> => {
+  const answer = worstCaseAnswers.get(id)
+  if (id !== "outage" || answer === undefined) return []
+  // Outage Co escalates: operational, then minor, then the current outage.
+  return Array.from({ length: seedLength }, (_, i): ReportSample => ({
+    _tag: "Reported",
+    at: seedAt(i),
+    status: i < 8
+      ? ok
+      : i < 14
+      ? { ...ok, indicator: "minor", description: "Minor Service Outage" }
+      : { ...ok, indicator: "major", description: "Partial System Outage" }
+  }))
+}
+
+export const worstCaseSeed = {
+  probes: new Map(worstCaseProviders.filter(({ id }) => id !== "never-loads").map(({ id }) => [id, seedProbes(id)])),
+  reported: new Map([["outage", seedReported("outage")]])
+}
