@@ -1,8 +1,8 @@
-import { DecodeError, type FetchError, HttpError, NetworkError, Timeout } from "#domain/FetchError"
 import type { Provider } from "#domain/Provider"
 import { ComponentStatus, Indicator, type ReportedStatus } from "#domain/ReportedStatus"
-import { type Cause, Context, Duration, Effect, Layer, Match, Schema } from "effect"
-import { HttpClient, type HttpClientError, HttpClientResponse } from "effect/http"
+import { Context, Duration, Effect, Layer, Schema } from "effect"
+import { HttpClient, HttpClientResponse } from "effect/http"
+import { toFetchError } from "../../http/toFetchError.ts"
 import type { StatusReporter } from "./StatusReporter.ts"
 
 const timeout = Duration.seconds(10)
@@ -61,25 +61,6 @@ const toReportedStatus = (summary: SummaryJson): ReportedStatus => ({
   updatedAt: summary.page.updated_at
 })
 
-// Folds the errors of the HTTP client, the decoder and the timeout into
-// our four. `Match.valueTags` is exhaustive: a new upstream error is a type
-// error here rather than an unhandled case at runtime.
-const toFetchError = (url: string) =>
-  (error: HttpClientError.HttpClientError | Schema.SchemaError | Cause.TimeoutError): FetchError =>
-    Match.valueTags(error, {
-      TimeoutError: () => new Timeout({ url, afterMillis: Duration.toMillis(timeout) }),
-      SchemaError: ({ message }) => new DecodeError({ url, message }),
-      HttpClientError: ({ reason }) =>
-        Match.valueTags(reason, {
-          StatusCodeError: ({ response }) => new HttpError({ url, status: response.status }),
-          DecodeError: ({ message }) => new DecodeError({ url, message }),
-          EmptyBodyError: ({ message }) => new DecodeError({ url, message }),
-          TransportError: ({ message }) => new NetworkError({ url, message }),
-          EncodeError: ({ message }) => new NetworkError({ url, message }),
-          InvalidUrlError: ({ message }) => new NetworkError({ url, message })
-        })
-    })
-
 export const summaryUrl = (provider: Provider): string =>
   `${provider.statusUrl.replace(/\/+$/u, "")}/api/v2/summary.json`
 
@@ -99,7 +80,7 @@ export class StatuspageSource extends Context.Service<StatuspageSource, StatusRe
           Effect.flatMap(HttpClientResponse.schemaBodyJson(SummaryJson)),
           Effect.timeout(timeout),
           Effect.map(toReportedStatus),
-          Effect.mapError(toFetchError(url)),
+          Effect.mapError(toFetchError(url, timeout)),
           // No `b3`/`traceparent` headers to third parties. Custom headers
           // make the browser send a CORS preflight, and pages that don't
           // allow them (status.openai.com) then fail as a network error.
