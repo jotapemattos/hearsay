@@ -1,0 +1,96 @@
+/* Temporary styling for milestone 1. It will be replaced to match the Paper
+   prototypes; the robustness rules below carry over. */
+
+:root {
+  --ink: #111111;
+  --muted: #5f5f5f;
+  --line: #e6e6e6;
+  --ok: #1f9d55;
+  --minor: #d4a017;
+  --major: #e8590c;
+  --critical: #d92d20;
+  --maintenance: #2f6fdf;
+  --loading: #c8c8c8;
+
+  color: var(--ink);
+  background: #ffffff;
+  font: 15px/1.4 system-ui, sans-serif;
+  /* Every changing number keeps its width, so values don't jiggle. */
+  font-variant-numeric: tabular-nums;
+}
+
+body {
+  margin: 0;
+}
+
+.app {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 48px 24px;
+}
+
+.app__header h1 {
+  margin: 0;
+  font-size: 32px;
+  letter-spacing: -0.02em;
+}
+
+.app__header p {
+  margin: 4px 0 32px;
+  color: var(--muted);
+}
+
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+
+/* Fixed columns never shrink; the flexible ones get `minmax(0, …)` so long
+   text truncates instead of pushing the fixed columns off-screen. */
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) 12px minmax(0, 2fr) 13rem 8rem;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  border-bottom: 1px solid var(--line);
+}
+
+.row > * {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.row__name {
+  display: flex;
+  flex-direction: column;
+}
+
+.row__name strong,
+.row__name small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.row__name small,
+.row__cell {
+  color: var(--muted);
+}
+
+.row__dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--loading);
+}
+
+.tone-ok { background: var(--ok); }
+.tone-minor { background: var(--minor); }
+.tone-major { background: var(--major); }
+.tone-critical,
+.tone-error { background: var(--critical); }
+.tone-maintenance { background: var(--maintenance); }
