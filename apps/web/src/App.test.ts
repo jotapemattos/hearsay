@@ -1,0 +1,96 @@
+import { assert, layer } from "@effect/vitest"
+import { Effect, Layer } from "effect"
+import { KeyValueStore } from "effect/persistence"
+import { TestClock } from "effect/testing"
+import { Router } from "effect/ui"
+import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing"
+import { Locator, TestHost } from "effect/ui/testing"
+import { App } from "./App.ts"
+import { AppRoute } from "./routes.ts"
+import { FakeNetwork, json, summary } from "./testing/FakeNetwork.ts"
+
+// Every status page says all is well and every probe target answers, except
+// GitHub's API, which fails from the start: a silent outage.
+const network = FakeNetwork.layer((url) =>
+  url.pathname.endsWith("/summary.json")
+    ? json(summary())
+    : url.hostname === "api.github.com"
+    ? new Response(null, { status: 503 })
+    : new Response(null, { status: 200 })
+)
+
+// What `main.ts` provides, faked: the Router, the network and storage.
+// Everything else is the app's own Layers, as in the browser.
+const AppTest = Layer.mergeAll(
+  Router.memory({ routes: AppRoute, url: AppRoute.Index.href() }),
+  network,
+  KeyValueStore.layerMemory
+).pipe(Layer.provideMerge(TestHost.layer()))
+
+const alerts = HtmlLocator.role("alert")
+const unreachable = Locator.text("Couldn't reach the status page")
+
+layer(AppTest, { buildPerTest: true })("App", (it) => {
+  it.effect("shows what every status page says", () =>
+    Effect.gen(function*() {
+      const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
+      yield* play.expect(Locator.text("All Systems Operational")).toHaveCount(7)
+      yield* play.expect(alerts).toBeAbsent()
+    }))
+
+  // Milestone 3's definition of done: turning off the network gives every
+  // row the right tagged error, and the strip says it's probably us.
+  it.effect("blames our connection when every page becomes unreachable", () =>
+    Effect.gen(function*() {
+      const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
+      yield* (yield* FakeNetwork).setOnline(false)
+      yield* TestClock.adjust("60 seconds")
+      yield* play.expect(unreachable).toHaveCount(7)
+      yield* play.expect(Locator.text("It's probably you.")).toExist()
+      yield* play.expect(HtmlLocator.role("button", { name: /^Retry / })).toHaveCount(7)
+
+      // Back online, Retry reads GitHub's page at once, without waiting for
+      // the next poll.
+      yield* (yield* FakeNetwork).setOnline(true)
+      yield* play.click(HtmlLocator.role("button", { name: "Retry GitHub" }))
+      yield* play.expect(unreachable).toHaveCount(6)
+      yield* play.expect(Locator.text("It's probably you.")).toBeAbsent()
+    }))
+
+  it.effect("calls out a vendor whose page is green while our probes fail", () =>
+    Effect.gen(function*() {
+      const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
+      // Probes run at once and every 30 seconds: three failures by 60s.
+      yield* TestClock.adjust("60 seconds")
+      yield* play.expect(Locator.inside(Locator.className("strip--silent"), HtmlLocator.role("link", { name: "GitHub" })))
+        .toExist()
+      yield* play.expect(Locator.className("row--silent")).toHaveCount(1)
+    }))
+
+  it.effect("links each row to its provider's page", () =>
+    Effect.gen(function*() {
+      const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
+      yield* play.expect(HtmlLocator.role("link", { name: "npm" })).toHaveAttribute("href", "/providers/npm")
+    }))
+})
+
+// Plain anchors navigate because the browser Router intercepts their clicks;
+// the memory Router doesn't, so this one starts on the provider's page.
+const ProviderPageTest = Layer.mergeAll(
+  Router.memory({ routes: AppRoute, url: AppRoute.Provider.href({ params: { id: "npm" } }) }),
+  network,
+  KeyValueStore.layerMemory
+).pipe(Layer.provideMerge(TestHost.layer()))
+
+layer(ProviderPageTest, { buildPerTest: true })("ProviderPage", (it) => {
+  it.effect("shows both timelines and the probe log", () =>
+    Effect.gen(function*() {
+      const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
+      yield* TestClock.adjust("30 seconds")
+      yield* play.expect(HtmlLocator.role("heading", { name: "npm", level: 2 })).toExist()
+      yield* play.expect(HtmlLocator.role("list", { name: "Probes, oldest first" })).toExist()
+      // Two probes so far, newest first.
+      yield* play.expect(Locator.inside(Locator.tag("tbody"), Locator.tag("tr"))).toHaveCount(2)
+      assert.strictEqual(play.root.head().title, "npm · hearsay")
+    }))
+})
