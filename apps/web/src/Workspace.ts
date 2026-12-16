@@ -1,13 +1,10 @@
 import { SaveProvider } from "#components/ProviderDialog"
-import { RetryReportedStatus } from "#components/ProviderRow"
 import { RemoveProvider } from "#components/RemoveProviderDialog"
-import { ListProviders } from "@hearsay/core/queries/ListProviders"
-import { WatchProbes } from "@hearsay/core/queries/WatchProbes"
-import { WatchReported } from "@hearsay/core/queries/WatchReported"
+import { Dataset } from "@hearsay/core/datasets/Dataset"
+import { workspaceLayer } from "@hearsay/core/workspace"
 import { Layer, Schema } from "effect"
-import { Component, Query } from "effect/ui"
+import { Component } from "effect/ui"
 import { Html } from "effect/ui/html"
-import { Dataset, datasetLayer } from "@hearsay/core/datasets/Dataset"
 import { AddDefaultProviders, DashboardPage } from "./pages/DashboardPage.ts"
 import { ProviderPage } from "./pages/providers/ProviderPage.ts"
 import { AppRoute } from "./routes.ts"
@@ -35,22 +32,12 @@ const WorkspaceNoDeps = Html.component({
     })
 })
 
-// Built once per workspace, from props at mount. The services hold state that
-// both pages share: the provider list, the query cache with its open poll
-// streams, and the timelines those streams record into. Provided here, above
-// both pages, moving from the dashboard to a provider and back keeps every
-// stream and every sample. Provided by each page instead, each would build
-// its own copy and poll on its own.
+// Built once per workspace, from props at mount: the shared services and
+// queries from `workspaceLayer`, and the web's own Commands on top.
 export const Workspace = WorkspaceNoDeps.pipe(
   Component.provide((props: { readonly dataset: Dataset; readonly route: AppRoute }) =>
-    Layer.mergeAll(
-      ListProviders.layer,
-      WatchReported.layer,
-      WatchProbes.layer,
-      AddDefaultProviders.layer,
-      RetryReportedStatus.layer,
-      SaveProvider.layer,
-      RemoveProvider.layer
-    ).pipe(Layer.provideMerge(Layer.merge(datasetLayer(props.dataset), Query.layer())))
+    Layer.mergeAll(AddDefaultProviders.layer, SaveProvider.layer, RemoveProvider.layer).pipe(
+      Layer.provideMerge(workspaceLayer(props.dataset))
+    )
   )
 )

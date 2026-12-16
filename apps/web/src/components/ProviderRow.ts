@@ -1,12 +1,13 @@
 import { isSilentOutage, latencies, latestProbe, latestReport, uptime } from "@hearsay/core/domain/Signals"
 import type { ObservedStatus } from "@hearsay/core/domain/Observation"
-import { Provider, StatusPage, statusPageOf } from "@hearsay/core/domain/Provider"
+import { RetryReportedStatus } from "@hearsay/core/commands/RetryReportedStatus"
+import { Provider, statusPageOf } from "@hearsay/core/domain/Provider"
 import type { ReportedStatus } from "@hearsay/core/domain/ReportedStatus"
 import { WatchProbes } from "@hearsay/core/queries/WatchProbes"
 import { WatchReported } from "@hearsay/core/queries/WatchReported"
-import { Effect, Schema } from "effect"
+import { Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
-import { Command, UiSchema, type View } from "effect/ui"
+import { UiSchema, type View } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { AppRoute } from "../routes.ts"
 import { count, fetchErrorLabel, host, indicatorTone, latencyLabel, missing, uptimeLabel } from "@hearsay/core/format"
@@ -16,20 +17,6 @@ export const ProviderRowMessage = UiSchema.TaggedEnum({
   ClickedRetry: {}
 })
 export type ProviderRowMessage = typeof ProviderRowMessage.Type
-
-// Reads a provider's status page again now. The body does nothing:
-// `invalidates` restarts the provider's watch stream when the run ends, and
-// the stream reads at once. Its history lives in `Timelines`, so the restart
-// keeps it. Without `success` the Command is silent.
-export class RetryReportedStatus extends Command.Service<RetryReportedStatus>()(
-  "status/RetryReportedStatus",
-  {
-    args: { page: StatusPage },
-    invalidates: ({ page }) => [WatchReported.entry({ page })]
-  }
-) {
-  static readonly layer = this.toLayer(Effect.succeed(() => Effect.void))
-}
 
 const incidentsLabel = (status: ReportedStatus): string =>
   status.incidents.length === 0 ? "No incidents" : count(status.incidents.length, "incident")
