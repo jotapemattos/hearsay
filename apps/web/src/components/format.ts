@@ -1,4 +1,6 @@
 import type { ComponentStatus, Indicator } from "#domain/ReportedStatus"
+import type { FetchError } from "#domain/FetchError"
+import { DateTime, Match } from "effect"
 
 // Pure display helpers shared by every view. Views call them with values
 // from the Model or query results, so they stay pure themselves.
@@ -26,3 +28,45 @@ export const indicatorTone = (indicator: Indicator): Tone =>
   indicator === "none" ? "ok" : indicator
 
 export const isAffected = (status: ComponentStatus): boolean => status !== "operational"
+
+const percent = new Intl.NumberFormat("en", { style: "percent", maximumFractionDigits: 1 })
+
+// 0.95 is "95%", 1 is "100%", and only a full set of successes reads 100%:
+// 0.9995 is "99.9%", rounded down, never up.
+export const uptimeLabel = (share: number | undefined): string =>
+  share === undefined || !Number.isFinite(share) ? missing : percent.format(Math.floor(share * 1000) / 1000)
+
+// 87 is "87 ms", 12_345 is "12.3 s".
+export const latencyLabel = (millis: number | undefined): string =>
+  millis === undefined || !Number.isFinite(millis)
+    ? missing
+    : millis < 10_000
+    ? `${integer.format(Math.round(millis))} ms`
+    : `${new Intl.NumberFormat("en", { maximumFractionDigits: 1 }).format(millis / 1000)} s`
+
+const clockTime = new Intl.DateTimeFormat("en", { timeStyle: "medium" })
+const calendarDate = new Intl.DateTimeFormat("en", { dateStyle: "medium" })
+const relative = new Intl.RelativeTimeFormat("en", { numeric: "auto" })
+
+// The time of day of a sample, for logs.
+export const timeLabel = (at: DateTime.Utc): string => clockTime.format(DateTime.toDate(at))
+
+// "5 minutes ago" up to a week before `now`, then the date. `now` is passed
+// in, the newest sample's time, so views never read the clock themselves.
+export const sinceLabel = (at: DateTime.Utc, now: DateTime.Utc): string => {
+  const seconds = (DateTime.toEpochMillis(now) - DateTime.toEpochMillis(at)) / 1000
+  if (seconds >= 7 * 24 * 3600) return calendarDate.format(DateTime.toDate(at))
+  if (seconds < 60) return "just now"
+  if (seconds < 3600) return relative.format(-Math.floor(seconds / 60), "minute")
+  if (seconds < 24 * 3600) return relative.format(-Math.floor(seconds / 3600), "hour")
+  return relative.format(-Math.floor(seconds / (24 * 3600)), "day")
+}
+
+// What a failed request says, for a status page read or for a probe.
+export const fetchErrorLabel = (error: FetchError, subject: "status page" | "probe"): string =>
+  Match.valueTags(error, {
+    Timeout: ({ afterMillis }) => `Timed out after ${afterMillis / 1000}s`,
+    HttpError: ({ status }) => subject === "status page" ? `Status page answered ${status}` : `Answered ${status}`,
+    NetworkError: () => subject === "status page" ? "Couldn't reach the status page" : "Couldn't reach it",
+    DecodeError: () => subject === "status page" ? "Status page sent something unexpected" : "Unexpected response"
+  })

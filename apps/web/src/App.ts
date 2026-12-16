@@ -1,10 +1,12 @@
 import { Schema } from "effect"
-import { Head, UiSchema } from "effect/ui"
-import { Html } from "effect/ui/html"
+import { Head, Router, UiSchema } from "effect/ui"
+import { Html, HtmlHead } from "effect/ui/html"
 import { Dataset } from "./dev/Dataset.ts"
-import { DashboardPage } from "./pages/DashboardPage.ts"
+import { AppRoute } from "./routes.ts"
+import { Workspace } from "./Workspace.ts"
 
 export const AppMessage = UiSchema.TaggedEnum({
+  ChangedRoute: { route: AppRoute },
   PickedDataset: { dataset: Dataset }
 })
 
@@ -16,18 +18,25 @@ const datasets: ReadonlyArray<{ readonly dataset: Dataset; readonly label: strin
 
 export const App = Html.component({
   name: "App",
-  model: Schema.Struct({ dataset: Dataset }),
+  // The first route arrives through props and every later one as a message,
+  // so navigation shows up in the message log.
+  props: Schema.Struct({ route: AppRoute }),
+  model: Schema.Struct({ route: AppRoute, dataset: Dataset }),
   message: AppMessage
 }).make({
-  init: () => ({ dataset: "live" }),
+  init: ($) => ({ route: $.props.route, dataset: "live" }),
   update: {
+    ChangedRoute: ($, { route }) => $.evolve({ route }),
     PickedDataset: ($, { dataset }) => $.evolve({ dataset })
   },
-  head: () => [Head.title("hearsay")],
+  subscriptions: ({ model }) => [
+    Router.subscription(AppRoute, model.route, (route) => AppMessage.ChangedRoute({ route }))
+  ],
+  head: () => [Head.titleTemplate((title) => `${title} · hearsay`), HtmlHead.lang("en")],
   view: (h, model) =>
     h.main.class("app").children(
       h.header.class("app__header").children(
-        h.h1("hearsay"),
+        h.h1(h.a.attr("href", AppRoute.Index.href()).children("hearsay")),
         h.p("Is it me, or is it them?"),
         // Dev builds only: Vite replaces `import.meta.env.DEV` with `false`
         // in production, so the toggle is removed from the bundle.
@@ -41,8 +50,6 @@ export const App = Html.component({
             )
           )
       ),
-      // Keyed by dataset: a new dataset mounts a fresh page, which builds the
-      // Layers for it.
-      DashboardPage(h, { key: model.dataset, props: { dataset: model.dataset } })
+      Workspace(h, { key: model.dataset, props: { dataset: model.dataset, route: model.route } })
     )
 })

@@ -1,60 +1,56 @@
-import type { FetchError } from "#domain/FetchError"
+import { isSilentOutage, latencies, latestProbe, latestReport, uptime } from "#domain/Signals"
+import type { ObservedStatus } from "#domain/Observation"
 import { Provider } from "#domain/Provider"
 import type { ReportedStatus } from "#domain/ReportedStatus"
-import { GetReportedStatus } from "#queries/GetReportedStatus"
-import { Effect, Match, Schema } from "effect"
+import { WatchProbes } from "#queries/WatchProbes"
+import { WatchReported } from "#queries/WatchReported"
+import { Effect, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
-import { Command, Component, UiSchema, type View } from "effect/ui"
+import { Command, UiSchema, type View } from "effect/ui"
 import { Html } from "effect/ui/html"
-import { count, host, indicatorTone, integerOrMissing, isAffected, missing } from "./format.ts"
+import { AppRoute } from "../routes.ts"
+import { count, fetchErrorLabel, host, indicatorTone, latencyLabel, missing, uptimeLabel } from "./format.ts"
+import { Sparkline } from "./Sparkline.ts"
 
 export const ProviderRowMessage = UiSchema.TaggedEnum({
   ClickedRetry: {}
 })
 export type ProviderRowMessage = typeof ProviderRowMessage.Type
 
-// Asks for a provider's status again. The body does nothing: `invalidates`
-// marks the provider's query entry stale when the run ends, and since this
-// row watches that entry, it refetches at once. Without `success` the
-// Command is silent, so no result message is needed.
+// Reads a provider's status page again now. The body does nothing:
+// `invalidates` restarts the provider's watch stream when the run ends, and
+// the stream reads at once. Its history lives in `Timelines`, so the restart
+// keeps it. Without `success` the Command is silent.
 export class RetryReportedStatus extends Command.Service<RetryReportedStatus>()(
   "status/RetryReportedStatus",
   {
     args: { provider: Provider },
-    invalidates: ({ provider }) => [GetReportedStatus.entry({ provider })]
+    invalidates: ({ provider }) => [WatchReported.entry({ provider })]
   }
 ) {
   static readonly layer = this.toLayer(Effect.succeed(() => Effect.void))
 }
 
-// What a failed fetch says in the row, one line per tag.
-const errorLabel = (error: FetchError): string =>
-  Match.valueTags(error, {
-    Timeout: ({ afterMillis }) => `Timed out after ${afterMillis / 1000}s`,
-    HttpError: ({ status }) => `Status page answered ${status}`,
-    NetworkError: () => "Couldn't reach the status page",
-    DecodeError: () => "Status page sent something unexpected"
-  })
-
-const componentsLabel = (status: ReportedStatus): string => {
-  const affected = status.components.filter((component) => isAffected(component.status)).length
-  return affected === 0
-    ? count(status.components.length, "component")
-    : `${integerOrMissing(affected)} of ${integerOrMissing(status.components.length)} affected`
-}
-
 const incidentsLabel = (status: ReportedStatus): string =>
   status.incidents.length === 0 ? "No incidents" : count(status.incidents.length, "incident")
 
-export const ProviderRowNoDeps = Html.component({
+const skeleton = <M>(h: Html.H<M>, width: string) => h.span.class("skeleton").style({ width })
+
+// The probe query is disabled, so `Initial` and not waiting, for a provider
+// without a probe URL.
+const probeArgs = (provider: Provider) =>
+  provider.probeUrl === undefined ? undefined : { providerId: provider.id, url: provider.probeUrl }
+
+// One provider's row. It owns no state: what it shows is derived from its two
+// timelines, which the runtime keeps beside the (empty) Model.
+export const ProviderRow = Html.component({
   name: "ProviderRow",
   props: Schema.Struct({ provider: Provider }),
-  // The row owns no state: what it shows is the `reported` query's result,
-  // which the runtime keeps beside the Model and re-renders on change.
   model: Schema.Null,
   message: ProviderRowMessage,
   queries: {
-    reported: { query: GetReportedStatus, args: ({ props }) => ({ provider: props.provider }) }
+    reported: { query: WatchReported, args: ({ props }) => ({ provider: props.provider }) },
+    observed: { query: WatchProbes, args: ({ props }) => probeArgs(props.provider) }
   }
 }).make({
   init: () => null,
@@ -63,61 +59,81 @@ export const ProviderRowNoDeps = Html.component({
   },
   view: (h) => {
     const { provider } = h.props
-    // Every state draws the same five cells, so the row never changes size
-    // when its data arrives or fails.
-    const row = (cells: {
+    const reported = h.queries.reported
+    const observed = h.queries.observed
+    const report = AsyncResult.isSuccess(reported) ? latestReport(reported.value) : undefined
+    const silent = AsyncResult.isSuccess(reported) && AsyncResult.isSuccess(observed) &&
+      isSilentOutage(reported.value, observed.value)
+
+    // They say: the latest read of the status page.
+    const claim: {
       readonly tone: string
-      readonly status: View.Input<ProviderRowMessage>
-      readonly components: View.Input<ProviderRowMessage>
-      readonly last: View.Input<ProviderRowMessage>
-      readonly alert?: boolean
-    }) =>
-      h.li.class("row").attr("aria-busy", cells.tone === "loading" ? "true" : "false").children(
+      readonly text: View.Input<ProviderRowMessage>
+      readonly alert: boolean
+    } = AsyncResult.isFailure(reported)
+      ? { tone: "error", text: "Something went wrong", alert: true }
+      : report === undefined
+      ? { tone: "loading", text: skeleton(h, "60%"), alert: false }
+      : report._tag === "ReportFailed"
+      ? {
+        tone: "error",
+        text: h.span.attr("title", report.error.url).children(fetchErrorLabel(report.error, "status page")),
+        alert: true
+      }
+      : {
+        tone: indicatorTone(report.status.indicator),
+        text: h.span.attr("title", report.status.description).children(report.status.description),
+        alert: false
+      }
+
+    // We see: latency over the last probes and the share that succeeded.
+    const evidence: View.Input<ProviderRowMessage> = probeArgs(provider) === undefined
+      ? h.span.class("muted").children("No probe")
+      : AsyncResult.isSuccess(observed) && observed.value.probes.length > 0
+      ? h.span.class("evidence").attr("title", probeTitle(observed.value)).children(
+        Sparkline(h, latencies(observed.value)),
+        h.span.class("evidence__uptime").children(uptimeLabel(uptime(observed.value)))
+      )
+      : AsyncResult.isFailure(observed)
+      ? missing
+      : skeleton(h, "70%")
+
+    const last: View.Input<ProviderRowMessage> = report?._tag === "ReportFailed"
+      ? h.button.class("retry").disabled(reported.waiting || h.isRunning(RetryReportedStatus))
+        .on("click", ProviderRowMessage.ClickedRetry())
+        .children("Retry")
+      : report === undefined
+      ? skeleton(h, "80%")
+      : incidentsLabel(report.status)
+
+    return h.li.class("row", silent && "row--silent").attr("aria-busy", report === undefined ? "true" : "false")
+      .children(
         h.span.class("row__name").children(
-          h.strong.attr("title", provider.name).children(provider.name),
+          h.a.attr("href", AppRoute.Provider.href({ params: { id: provider.id } })).attr("title", provider.name)
+            .children(provider.name),
           h.small.attr("title", provider.statusUrl).children(host(provider.statusUrl))
         ),
-        h.span.class("row__dot", `tone-${cells.tone}`).attr("aria-hidden", "true"),
-        h.span.class("row__status", cells.alert === true && "row__status--error")
-          .attr("role", cells.alert === true ? "alert" : "status")
-          .children(cells.status),
-        h.span.class("row__cell").children(cells.components),
-        h.span.class("row__cell", "row__cell--last").children(cells.last)
+        h.span.class("row__dot", `tone-${claim.tone}`).attr("aria-hidden", "true"),
+        h.span.class("row__status", claim.alert && "row__status--error")
+          .attr("role", claim.alert ? "alert" : "status")
+          .children(claim.text),
+        h.span.class("row__cell").children(
+          evidence,
+          silent && h.span.class("badge badge--silent").attr("title", "Silent outage: their page says all is well, our probes fail").children("Silent")
+        ),
+        h.span.class("row__cell", "row__cell--last").children(last)
       )
-
-    const skeleton = (width: string) => h.span.class("skeleton").style({ width })
-
-    return AsyncResult.matchWithError(h.queries.reported, {
-      onInitial: () =>
-        row({ tone: "loading", status: skeleton("60%"), components: skeleton("70%"), last: skeleton("80%") }),
-      onError: (error, { waiting }) =>
-        row({
-          tone: "error",
-          alert: true,
-          status: h.span.attr("title", error.url).children(errorLabel(error)),
-          components: missing,
-          last: h.button.class("retry").disabled(waiting)
-            .on("click", ProviderRowMessage.ClickedRetry())
-            .children(waiting ? "Retrying…" : "Retry")
-        }),
-      onDefect: () =>
-        row({ tone: "error", alert: true, status: "Something went wrong", components: missing, last: missing }),
-      onSuccess: ({ value }) =>
-        row({
-          tone: indicatorTone(value.indicator),
-          status: h.span.attr("title", value.description).children(value.description),
-          components: componentsLabel(value),
-          last: incidentsLabel(value)
-        })
-    })
   }
 })
 
-// The row provides its own Commands and queries. Their `StatusSource` comes
-// from above: the dashboard decides whether status is live or a fixture.
-export const ProviderRow = ProviderRowNoDeps.pipe(
-  Component.provide([GetReportedStatus.layer, RetryReportedStatus.layer])
-)
+const probeTitle = (observed: ObservedStatus): string => {
+  const probe = latestProbe(observed)
+  return probe === undefined
+    ? missing
+    : probe._tag === "ProbeOk"
+    ? `Last probe: ${latencyLabel(probe.latencyMillis)}`
+    : `Last probe: ${fetchErrorLabel(probe.error, "probe")}`
+}
 
 // A row before its provider is known, sized like a real one: the same five
 // cells, with bars where the text goes.

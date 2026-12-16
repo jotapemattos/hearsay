@@ -1,12 +1,15 @@
 import { ProviderRow, RowSkeleton } from "#components/ProviderRow"
+import { SignalStrip } from "#components/SignalStrip"
 import { count } from "#components/format"
 import { type Provider, ProvidersTag } from "#domain/Provider"
+import { isSilentOutage, latestReport, looksLikeItsMe } from "#domain/Signals"
 import { ListProviders } from "#queries/ListProviders"
-import { Array, Effect, Layer, Schema } from "effect"
+import { WatchProbes } from "#queries/WatchProbes"
+import { WatchReported } from "#queries/WatchReported"
+import { Array, Effect, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
-import { Command, Component, Query, UiSchema } from "effect/ui"
+import { Command, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
-import { Dataset, datasetLayer } from "../dev/Dataset.ts"
 import { defaultProviders, ProviderStore } from "../providers/services/ProviderStore.ts"
 
 export const DashboardPageMessage = UiSchema.TaggedEnum({
@@ -31,14 +34,29 @@ export class AddDefaultProviders extends Command.Service<AddDefaultProviders>()(
 const groupsOf = (providers: ReadonlyArray<Provider>) =>
   Object.entries(Array.groupBy(providers, (provider) => provider.group))
 
-export const DashboardPageNoDeps = Html.component({
+const providersOf = (result: AsyncResult.AsyncResult<ReadonlyArray<Provider>, never>) =>
+  AsyncResult.isSuccess(result) ? result.value : []
+
+export const DashboardPage = Html.component({
   name: "DashboardPage",
-  // The dataset is read only to pick Layers (see below). The parent re-keys
-  // this page when it changes, so a change mounts a fresh page.
-  props: Schema.Struct({ dataset: Dataset }),
   model: Schema.Null,
   message: DashboardPageMessage,
-  queries: { providers: { query: ListProviders, args: () => ({}) } }
+  queries: {
+    providers: { query: ListProviders, args: () => ({}) },
+    // The same entries the rows watch: reading them here starts nothing new.
+    // They feed the strip above the rows.
+    reported: {
+      queryMany: WatchReported,
+      args: ({ queries }) => providersOf(queries.providers).map((provider) => ({ provider }))
+    },
+    observed: {
+      queryMany: WatchProbes,
+      args: ({ queries }) =>
+        providersOf(queries.providers).flatMap((provider) =>
+          provider.probeUrl === undefined ? [] : [{ providerId: provider.id, url: provider.probeUrl }]
+        )
+    }
+  }
 }).make({
   init: () => null,
   update: {
@@ -46,8 +64,19 @@ export const DashboardPageNoDeps = Html.component({
     // A row whose own code fails shows its fallback; nothing else changes.
     FailedRow: ($) => $.model
   },
-  view: (h) =>
-    AsyncResult.match(h.queries.providers, {
+  view: (h) => {
+    const reports = h.queries.reported.map(({ result }) =>
+      AsyncResult.isSuccess(result) ? latestReport(result.value) : undefined
+    )
+    const silent = h.queries.reported.flatMap(({ args, result }) => {
+      const observed = h.queries.observed.find((entry) => entry.args.providerId === args.provider.id)?.result
+      return AsyncResult.isSuccess(result) && observed !== undefined && AsyncResult.isSuccess(observed) &&
+          isSilentOutage(result.value, observed.value)
+        ? [args.provider]
+        : []
+    })
+
+    return AsyncResult.match(h.queries.providers, {
       onInitial: () =>
         h.section.class("group").children(
           h.h2.class("group__header").children(h.span.class("skeleton").style({ width: "8rem" })),
@@ -68,6 +97,14 @@ export const DashboardPageNoDeps = Html.component({
               .children("Add GitHub, npm, Vercel and others")
           )
           : h.div(
+            SignalStrip(h, { itsMe: looksLikeItsMe(reports), silent }),
+            h.div.class("columns").attr("aria-hidden", "true").children(
+              h.span("Provider"),
+              h.span(),
+              h.span("They say"),
+              h.span("We see"),
+              h.span()
+            ),
             groupsOf(providers).map(([group, members]) =>
               h.section.key(group).class("group").children(
                 h.h2.class("group__header").children(
@@ -75,10 +112,9 @@ export const DashboardPageNoDeps = Html.component({
                   h.span.class("group__count").children(count(members.length, "provider"))
                 ),
                 h.ul.class("rows").children(
-                  // Each row is its own component with its own query, keyed
-                  // by provider id: a slow or failing row never holds up the
-                  // others. Every child is also a failure boundary, so a
-                  // row that crashes shows its fallback and nothing more.
+                  // Each row is its own component watching its own entries,
+                  // keyed by provider id: a slow or failing row never holds
+                  // up the others. Every child is also a failure boundary.
                   members.map((provider) =>
                     ProviderRow(h, {
                       key: provider.id,
@@ -97,20 +133,5 @@ export const DashboardPageNoDeps = Html.component({
             )
           )
     })
+  }
 })
-
-// The page builds its Layers from props, once per instance: the dataset's
-// provider store and status source, then the queries and Commands on top.
-// `provideMerge` keeps `StatusSource` visible below, where each row's query
-// needs it.
-//
-// It also gets a query cache of its own. Results are cached by query and
-// args, not by Layer, so with the app-wide cache a fresh page would still
-// be served the previous dataset's provider list.
-export const DashboardPage = DashboardPageNoDeps.pipe(
-  Component.provide((props: { readonly dataset: Dataset }) =>
-    Layer.mergeAll(ListProviders.layer, AddDefaultProviders.layer).pipe(
-      Layer.provideMerge(Layer.merge(datasetLayer(props.dataset), Query.layer()))
-    )
-  )
-)
