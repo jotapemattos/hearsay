@@ -99,7 +99,10 @@ export const ProviderRow = Html.component({
       : skeleton(h, "70%")
 
     const last: View.Input<ProviderRowMessage> = report?._tag === "ReportFailed"
-      ? h.button.class("retry").disabled(reported.waiting || h.isRunning(RetryReportedStatus))
+      // Named after the provider: a list of buttons all called "Retry" is
+      // ambiguous when read out of context by a screen reader.
+      ? h.button.class("retry").attr("aria-label", `Retry ${provider.name}`)
+        .disabled(reported.waiting || h.isRunning(RetryReportedStatus))
         .on("click", ProviderRowMessage.ClickedRetry())
         .children("Retry")
       : report === undefined
