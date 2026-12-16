@@ -1,0 +1,9 @@
+[
+  { "id": "github", "name": "GitHub", "group": "work", "kind": "statuspage", "statusUrl": "https://www.githubstatus.com" },
+  { "id": "npm", "name": "npm", "group": "work", "kind": "statuspage", "statusUrl": "https://status.npmjs.org" },
+  { "id": "vercel", "name": "Vercel", "group": "work", "kind": "statuspage", "statusUrl": "https://www.vercel-status.com" },
+  { "id": "cloudflare", "name": "Cloudflare", "group": "work", "kind": "statuspage", "statusUrl": "https://www.cloudflarestatus.com" },
+  { "id": "netlify", "name": "Netlify", "group": "side projects", "kind": "statuspage", "statusUrl": "https://www.netlifystatus.com" },
+  { "id": "openai", "name": "OpenAI", "group": "side projects", "kind": "statuspage", "statusUrl": "https://status.openai.com" },
+  { "id": "claude", "name": "Claude", "group": "side projects", "kind": "statuspage", "statusUrl": "https://status.claude.com" }
+]
