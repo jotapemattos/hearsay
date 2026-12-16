@@ -11,7 +11,8 @@
     "build": "bun run --filter '*' build",
     "check": "tsc && bun run --filter '*' check",
     "lint": "oxlint --disable-nested-config",
-    "lint:fix": "oxlint --disable-nested-config --fix"
+    "lint:fix": "oxlint --disable-nested-config --fix",
+    "test": "bun run --filter '*' test"
   },
   "devDependencies": {
     "@oxlint/plugins": "1.79.0",
