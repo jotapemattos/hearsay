@@ -1,14 +1,16 @@
 import { DecodeError, type FetchError, HttpError, NetworkError, Timeout } from "#domain/FetchError"
 import type { Provider } from "#domain/Provider"
 import { ComponentStatus, Indicator, type ReportedStatus } from "#domain/ReportedStatus"
-import { type Cause, Duration, Effect, Layer, Match, Schema } from "effect"
+import { type Cause, Context, Duration, Effect, Layer, Match, Schema } from "effect"
 import { HttpClient, type HttpClientError, HttpClientResponse } from "effect/http"
-import { StatusSource } from "./StatusSource.ts"
+import type { StatusReporter } from "./StatusReporter.ts"
 
 const timeout = Duration.seconds(10)
 
 // The parts of Atlassian Statuspage's `/api/v2/summary.json` we read. A Struct
 // ignores keys it doesn't list, so new fields in the API don't break decoding.
+// Some hosts imitate this API and leave keys out (incident.io, used by
+// status.openai.com, has no `incidents` or `group`): those get defaults.
 const SummaryJson = Schema.Struct({
   page: Schema.Struct({ updated_at: Schema.DateTimeUtcFromString }),
   status: Schema.Struct({ indicator: Indicator, description: Schema.String }),
@@ -17,7 +19,7 @@ const SummaryJson = Schema.Struct({
     name: Schema.String,
     status: ComponentStatus,
     // A group component only aggregates its members, which are listed too.
-    group: Schema.Boolean
+    group: Schema.Boolean.pipe(Schema.withDecodingDefaultKey(Effect.succeed(false)))
   })),
   incidents: Schema.Array(Schema.Struct({
     id: Schema.String,
@@ -32,7 +34,7 @@ const SummaryJson = Schema.Struct({
       body: Schema.String,
       created_at: Schema.DateTimeUtcFromString
     }))
-  }))
+  })).pipe(Schema.withDecodingDefaultKey(Effect.succeed([])))
 })
 type SummaryJson = typeof SummaryJson.Type
 
@@ -81,23 +83,31 @@ const toFetchError = (url: string) =>
 export const summaryUrl = (provider: Provider): string =>
   `${provider.statusUrl.replace(/\/+$/u, "")}/api/v2/summary.json`
 
-// The StatusSource for providers whose page is hosted on Atlassian
-// Statuspage, which covers most of them (GitHub, Vercel, Cloudflare, npm…).
-export const layer = Layer.effect(
-  StatusSource,
-  Effect.gen(function*() {
-    const client = (yield* HttpClient.HttpClient).pipe(HttpClient.filterStatusOk)
+// The source for providers whose page is hosted on Atlassian Statuspage,
+// which covers most of them (GitHub, Vercel, Cloudflare, npm…).
+export class StatuspageSource extends Context.Service<StatuspageSource, StatusReporter>()(
+  "hearsay/status/StatuspageSource"
+) {
+  static readonly layer = Layer.effect(
+    StatuspageSource,
+    Effect.gen(function*() {
+      const client = (yield* HttpClient.HttpClient).pipe(HttpClient.filterStatusOk)
 
-    const reported = Effect.fn("StatuspageSource.reported")(function*(provider: Provider) {
-      const url = summaryUrl(provider)
-      return yield* client.get(url).pipe(
-        Effect.flatMap(HttpClientResponse.schemaBodyJson(SummaryJson)),
-        Effect.timeout(timeout),
-        Effect.map(toReportedStatus),
-        Effect.mapError(toFetchError(url))
-      )
+      const reported = Effect.fn("StatuspageSource.reported")(function*(provider: Provider) {
+        const url = summaryUrl(provider)
+        return yield* client.get(url).pipe(
+          Effect.flatMap(HttpClientResponse.schemaBodyJson(SummaryJson)),
+          Effect.timeout(timeout),
+          Effect.map(toReportedStatus),
+          Effect.mapError(toFetchError(url)),
+          // No `b3`/`traceparent` headers to third parties. Custom headers
+          // make the browser send a CORS preflight, and pages that don't
+          // allow them (status.openai.com) then fail as a network error.
+          Effect.provideService(HttpClient.TracerPropagationEnabled, false)
+        )
+      })
+
+      return StatuspageSource.of({ reported })
     })
-
-    return StatusSource.of({ reported })
-  })
-)
+  )
+}
