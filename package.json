@@ -3,26 +3,19 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "imports": {
-    "#components/*": "./src/components/*.ts",
-    "#domain/*": "./src/domain/*.ts",
-    "#queries/*": "./src/queries/*.ts"
-  },
+  "workspaces": [
+    "apps/*"
+  ],
   "scripts": {
-    "dev": "vite",
-    "build": "tsc && vite build",
-    "preview": "vite preview",
-    "check": "tsc",
+    "dev": "bun run --filter @hearsay/web dev",
+    "build": "bun run --filter '*' build",
+    "check": "tsc && bun run --filter '*' check",
     "lint": "oxlint --disable-nested-config",
     "lint:fix": "oxlint --disable-nested-config --fix"
-  },
-  "dependencies": {
-    "effect": "4.2.1"
   },
   "devDependencies": {
     "@oxlint/plugins": "1.79.0",
     "oxlint": "1.79.0",
-    "typescript": "7.0.2",
-    "vite": "8.4.4"
+    "typescript": "7.0.2"
   }
 }

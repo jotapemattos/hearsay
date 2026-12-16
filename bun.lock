@@ -4,18 +4,26 @@
   "workspaces": {
     "": {
       "name": "hearsay",
-      "dependencies": {
-        "effect": "4.2.1",
-      },
       "devDependencies": {
         "@oxlint/plugins": "1.79.0",
         "oxlint": "1.79.0",
         "typescript": "7.0.2",
+      },
+    },
+    "apps/web": {
+      "name": "@hearsay/web",
+      "version": "0.0.0",
+      "dependencies": {
+        "effect": "4.2.1",
+      },
+      "devDependencies": {
         "vite": "8.4.4",
       },
     },
   },
   "packages": {
+    "@hearsay/web": ["@hearsay/web@workspace:apps/web"],
+
     "@oxc-project/types": ["@oxc-project/types@0.163.0", "", {}, "sha512-qhrnX/CaAe5hmDfzReWpZifJ7hJ7hfR4ChsDF355GjyoQAJjB2wXy5aFvJqpNCu1sEevUO45REl7JgtF1X+y8w=="],
 
     "@oxlint/binding-android-arm-eabi": ["@oxlint/binding-android-arm-eabi@1.79.0", "", { "os": "android", "cpu": "arm" }, "sha512-TebFaaMklO/RXzTv7PucaCq9l3X6D1gA+C8H6K4njtjFOV+zWE9MKLpulcJZN9bzytbUbQIY0mZuz12nQ5Kv4Q=="],
