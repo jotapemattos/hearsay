@@ -1,10 +1,18 @@
 import { Schema } from "effect"
 import { Query } from "effect/ui"
 
-// How a provider publishes its status. Each kind has its own StatusSource
-// Layer; only Atlassian Statuspage exists so far.
-export const ProviderKind = Schema.Literals(["statuspage"])
+// How a provider publishes its status: the platform its page runs on. Each
+// kind has its own StatusSource Layer. "statuspage" also covers pages that
+// copy Atlassian's API, such as incident.io's.
+export const ProviderKind = Schema.Literals(["statuspage", "betterstack", "instatus", "cachet"])
 export type ProviderKind = typeof ProviderKind.Type
+
+export const kindNames = {
+  statuspage: "Atlassian Statuspage",
+  betterstack: "Better Stack",
+  instatus: "Instatus",
+  cachet: "Cachet"
+} satisfies Record<ProviderKind, string>
 
 export const Provider = Schema.Struct({
   id: Schema.String,
@@ -64,4 +72,14 @@ export const newProviderId = (name: string, taken: ReadonlyArray<string>): strin
 // what's saved no longer decodes.
 export class ProviderStoreError extends Schema.TaggedError<ProviderStoreError>()("ProviderStoreError", {
   message: Schema.String
+}) {}
+
+// Why a status page couldn't be added: no platform hearsay reads answered
+// at that address, or the address couldn't be reached to find out.
+export class UnreadableStatusPage extends Schema.TaggedError<UnreadableStatusPage>()("UnreadableStatusPage", {
+  url: Schema.String
+}) {}
+
+export class UnreachableStatusPage extends Schema.TaggedError<UnreachableStatusPage>()("UnreachableStatusPage", {
+  url: Schema.String
 }) {}

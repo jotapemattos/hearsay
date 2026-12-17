@@ -1,4 +1,3 @@
-import type { FetchError } from "#domain/FetchError"
 import { Duration, Effect, type Schema } from "effect"
 import { HttpClient, HttpClientResponse } from "effect/http"
 import { toFetchError } from "./toFetchError.ts"
@@ -16,7 +15,7 @@ export const readJson = <S extends Schema.Top>(client: HttpClient.HttpClient, ur
     // the browser send a CORS preflight, and pages that don't allow them
     // (status.openai.com) then fail as a network error.
     Effect.provideService(HttpClient.TracerPropagationEnabled, false)
-  ) as Effect.Effect<S["Type"], FetchError, S["DecodingServices"]>
+  )
 
 // A status page's address without its trailing slashes, to append paths to.
 export const base = (statusUrl: string) => statusUrl.replace(/\/+$/u, "")
