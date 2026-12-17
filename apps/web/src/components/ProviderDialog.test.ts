@@ -3,7 +3,8 @@ import { assert, describe, it, layer } from "@effect/vitest"
 import { Effect, Layer } from "effect"
 import { Story } from "effect/ui/testing"
 import { ProviderStore } from "@hearsay/core/providers/services/ProviderStore"
-import { ProviderDialog, ProviderDialogEvents, ProviderDialogMessage, SaveProvider } from "./ProviderDialog.ts"
+import { StatusSource } from "@hearsay/core/status/services/StatusSource"
+import { ProviderDialog, ProviderDialogEvents, ProviderDialogMessage, ProviderForm, SaveProvider } from "./ProviderDialog.ts"
 
 const github: Provider = {
   id: "github",
@@ -14,6 +15,12 @@ const github: Provider = {
   probeUrl: "https://api.github.com"
 }
 const fly: Provider = { id: "fly-io", name: "Fly.io", group: "work", kind: "statuspage", statusUrl: "https://status.flyio.net" }
+
+// Status pages detection finds: the fixture source reads every page in its
+// table as a Statuspage and refuses any other.
+const readablePages = StatusSource.layerFixture(
+  new Map([github.statusUrl, fly.statusUrl].map((url) => [url, Effect.never]))
+)
 
 const change = (name: "name" | "group" | "statusUrl" | "probeUrl", value: string) =>
   ProviderDialogMessage.ChangedProviderField({ name, value })
@@ -71,6 +78,25 @@ describe("ProviderDialog", () => {
       assert.isTrue(s.model.open)
     }))
 
+  it.effect("shows a page it can't read on the status page field, until it's changed", () =>
+    Effect.gen(function*() {
+      const s = yield* Story.make(ProviderDialog, { provider: null, groups: ["work"] })
+      s.send(ProviderDialogMessage.RequestedOpenProviderDialog())
+        .send(change("name", "OpenBot"))
+        .send(change("statusUrl", "https://status.openbot.run"))
+        .send(ProviderDialogMessage.SubmittedProviderForm())
+        .expectExact(SaveProvider)
+      s.resolve(SaveProvider, ProviderDialogMessage.RejectedStatusUrl({ message: "hearsay can't read this page." }))
+      const errors = () => {
+        const field = ProviderForm.validate(s.model.form).fields.statusUrl
+        return field._tag === "Invalid" ? field.errors : []
+      }
+      assert.deepStrictEqual(errors(), ["hearsay can't read this page."])
+      assert.isTrue(s.model.open)
+      s.send(change("statusUrl", "https://www.githubstatus.com"))
+      assert.deepStrictEqual(errors(), [])
+    }))
+
   it.effect("keeps a typed draft on a stray press outside, but Escape closes", () =>
     Effect.gen(function*() {
       const s = yield* Story.make(ProviderDialog, { provider: null, groups: [] })
@@ -84,7 +110,12 @@ describe("ProviderDialog", () => {
 })
 
 // The Command's own body, over an in-memory store.
-layer(SaveProvider.layer.pipe(Layer.provideMerge(ProviderStore.layerMemory([github]))), { buildPerTest: true })(
+const instatusPage: Provider = { id: "railway", name: "Railway", group: "work", kind: "instatus", statusUrl: "https://status.railway.com" }
+
+layer(
+  SaveProvider.layer.pipe(Layer.provideMerge(Layer.merge(ProviderStore.layerMemory([github, instatusPage]), readablePages))),
+  { buildPerTest: true }
+)(
   "SaveProvider",
   (it) => {
     it.effect("gives a new provider an id that isn't taken", () =>
@@ -95,7 +126,25 @@ layer(SaveProvider.layer.pipe(Layer.provideMerge(ProviderStore.layerMemory([gith
           result,
           ProviderDialogMessage.SucceededSaveProvider({ provider: { ...draft, id: "github-2", kind: "statuspage" } })
         )
-        assert.deepStrictEqual((yield* (yield* ProviderStore).list).map(({ id }) => id), ["github", "github-2"])
+        assert.deepStrictEqual((yield* (yield* ProviderStore).list).map(({ id }) => id), ["github", "railway", "github-2"])
+      }))
+
+    it.effect("refuses a page on no platform it reads, and saves nothing", () =>
+      Effect.gen(function*() {
+        const draft = { name: "OpenBot", group: "work", statusUrl: "https://status.openbot.run" }
+        const result = yield* SaveProvider.make({ id: null, draft }).effect
+        assert.strictEqual(result._tag, "RejectedStatusUrl")
+        assert.strictEqual((yield* (yield* ProviderStore).list).length, 2)
+      }))
+
+    // The fixture can't read Railway's page: an edit that asked would fail.
+    it.effect("keeps the platform of an edit that keeps its address", () =>
+      Effect.gen(function*() {
+        const draft = { name: "Railway app", group: "work", statusUrl: instatusPage.statusUrl }
+        assert.deepStrictEqual(
+          yield* SaveProvider.make({ id: "railway", draft }).effect,
+          ProviderDialogMessage.SucceededSaveProvider({ provider: { ...draft, id: "railway", kind: "instatus" } })
+        )
       }))
   }
 )
@@ -111,7 +160,7 @@ const RefusingStore = Layer.succeed(
   })
 )
 
-layer(SaveProvider.layer.pipe(Layer.provide(RefusingStore)))("SaveProvider on a full store", (it) => {
+layer(SaveProvider.layer.pipe(Layer.provide([RefusingStore, readablePages])))("SaveProvider on a full store", (it) => {
   it.effect("answers with the reason instead of failing", () =>
     Effect.gen(function*() {
       const draft = { name: "Fly.io", group: "work", statusUrl: "https://status.flyio.net" }
