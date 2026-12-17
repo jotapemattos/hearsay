@@ -57,8 +57,8 @@ export const valuesOf = (provider: Provider | null, group: string) => ({
   probeUrl: provider?.probeUrl ?? ""
 }) satisfies Record<FieldName, string>
 
-const platforms =
-  `${kindNames.statuspage} (incident.io too), ${kindNames.betterstack}, ${kindNames.instatus} and ${kindNames.cachet}`
+const platforms = `${kindNames.statuspage} (incident.io and OpenStatus too), ${kindNames.betterstack}, ` +
+  `${kindNames.instatus}, ${kindNames.cachet} and ${kindNames.statuspal}`
 
 export const fieldLabels = {
   name: { label: "Name", hint: null, placeholder: "GitHub" },
