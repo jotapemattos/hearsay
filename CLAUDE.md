@@ -21,7 +21,7 @@ Bun workspace. Shared lint and TypeScript config live at the root (`tsconfig.bas
 
 - `packages/core` (`@hearsay/core`): everything that imports no host: domain Schemas, status sources, the prober, timelines, the provider store, queries, formatting, the dev datasets and test fakes.
 - `apps/web`: the browser app (components, pages, routes, Commands that answer with its components' messages).
-- `apps/tui`: the terminal app on `@effect/ui-opentui` (screens, a `RouterStack` root, the CLI entry). OpenTUI asks for Bun 1.3.14+; it runs on 1.3.13 here.
+- `apps/tui`: the terminal app on `@effect/ui-opentui` (screens, a `RouterStack` root, the CLI entry). It saves its provider list under `$XDG_CONFIG_HOME/hearsay` (else `~/.config/hearsay`), apart from the browser's. OpenTUI asks for Bun 1.3.14+; it runs on 1.3.13 here.
 - A backend app (e.g. a Cloudflare Worker proxy) goes in `apps/` only once it's needed.
 
 ## Commands
