@@ -1,7 +1,7 @@
 import { BunRuntime, BunServices } from "@effect/platform-bun"
 import { OpenTuiHost } from "@effect/ui-opentui"
 import { Dataset } from "@hearsay/core/datasets/Dataset"
-import { Effect, Layer, Option } from "effect"
+import { Config, Effect, Layer, Option } from "effect"
 import { Argument, Command, Flag } from "effect/cli"
 import { FetchHttpClient } from "effect/http"
 import { KeyValueStore } from "effect/persistence"
@@ -40,11 +40,21 @@ const hearsay = Command.make(
     )
 ).pipe(Command.withDescription("Is it me, or is it them? Status pages next to your own probes."))
 
-// The platform Layers: Bun's fetch for status pages and probes, and an
-// in-memory store, so the terminal starts from the default providers.
-// Managing providers is the web app's job.
+// Where the provider list is saved: `$XDG_CONFIG_HOME/hearsay`, else
+// `~/.config/hearsay`. The browser keeps its own list in `localStorage`.
+const configDirectory = Config.String("XDG_CONFIG_HOME").pipe(
+  Config.orElse(() => Config.String("HOME").pipe(Config.map((home) => `${home}/.config`))),
+  Config.map((directory) => `${directory}/hearsay`)
+)
+
+const storage = Layer.unwrap(Effect.gen(function*() {
+  return KeyValueStore.layerFileSystem(yield* configDirectory)
+}))
+
+// The platform Layers: Bun's fetch for status pages and probes, and a
+// file-backed store for the providers.
 hearsay.pipe(
   Command.run({ version: "0.0.0" }),
-  Effect.provide(Layer.mergeAll(FetchHttpClient.layer, KeyValueStore.layerMemory, BunServices.layer)),
+  Effect.provide(Layer.mergeAll(FetchHttpClient.layer, storage).pipe(Layer.provideMerge(BunServices.layer))),
   BunRuntime.runMain
 )
