@@ -1,0 +1,10 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    // `@hearsay/core` uses fetch, URL and Response, whose types come from
+    // the DOM lib. Bun provides them at runtime.
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "resolveJsonModule": true
+  },
+  "include": ["src"]
+}
