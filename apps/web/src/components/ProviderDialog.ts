@@ -94,6 +94,10 @@ export class SaveProvider extends Command.Service<SaveProvider>()(
               UnreadableStatusPage: () =>
                 // The field's hint already names the platforms it reads.
                 ProviderDialogMessage.RejectedStatusUrl({ message: "hearsay can't read this page: it isn't on any of those platforms." }),
+              BlockedStatusPage: () =>
+                ProviderDialogMessage.RejectedStatusUrl({
+                  message: "This page answers, but won't let a browser read it. If it moves you to another address, add that one."
+                }),
               UnreachableStatusPage: () =>
                 ProviderDialogMessage.RejectedStatusUrl({ message: "Couldn't reach this page to check it. Try again once you're online." }),
               ProviderStoreError: ({ message }) => ProviderDialogMessage.FailedSaveProvider({ message })
