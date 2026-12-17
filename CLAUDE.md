@@ -21,12 +21,12 @@ Bun workspace. Shared lint and TypeScript config live at the root (`tsconfig.bas
 
 - `packages/core` (`@hearsay/core`): everything that imports no host: domain Schemas, status sources, the prober, timelines, the provider store, queries, formatting, the dev datasets and test fakes.
 - `apps/web`: the browser app (components, pages, routes, Commands that answer with its components' messages).
-- `apps/tui`: the terminal app on `@effect/ui-opentui`. Needs Bun 1.3.14+.
+- `apps/tui`: the terminal app on `@effect/ui-opentui` (screens, a `RouterStack` root, the CLI entry). OpenTUI asks for Bun 1.3.14+; it runs on 1.3.13 here.
 - A backend app (e.g. a Cloudflare Worker proxy) goes in `apps/` only once it's needed.
 
 ## Commands
 
-Run from the root: `bun run dev`, `bun run build`, `bun run check` (tsc in every workspace), `bun run lint` (oxlint), `bun run test` (vitest in every workspace).
+Run from the root: `bun run dev`, `bun run tui` (add `-- --dataset worst-case` or a provider id), `bun run build`, `bun run check` (tsc in every workspace), `bun run lint` (oxlint), `bun run test` (vitest in every workspace).
 
 ## Conventions
 
