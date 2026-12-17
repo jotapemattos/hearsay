@@ -1,13 +1,15 @@
 import { Context, Effect, Layer, Ref, type Schema } from "effect"
 import { HttpClient, HttpClientError, HttpClientResponse } from "effect/http"
 
-// What the fake answers for one URL: a response, or nothing, in which case
-// the request hangs until a timeout ends it.
-export type Answer = (url: URL) => Response | undefined
+// What the fake answers for one URL: a response; "refused", which fails
+// like a read the browser blocks for CORS; or nothing, in which case the
+// request hangs until a timeout ends it.
+export type Answer = (url: URL) => Response | "refused" | undefined
 
 // The network for tests: a real `HttpClient` whose answers come from a
 // function, and a switch that takes it offline. Offline, every request fails
-// the way `fetch` does with no connection, as a `TransportError`.
+// the way `fetch` does with no connection, as a `TransportError`; so does a
+// URL answered "refused".
 export class FakeNetwork extends Context.Service<FakeNetwork, {
   setOnline(online: boolean): Effect.Effect<void>
   // The URLs requested so far, in order.
@@ -22,12 +24,12 @@ export class FakeNetwork extends Context.Service<FakeNetwork, {
         const client = HttpClient.make((request, url) =>
           Effect.gen(function*() {
             yield* Ref.update(requested, (urls) => [...urls, url.href])
-            if (!(yield* Ref.get(online))) {
+            const response = (yield* Ref.get(online)) ? answer(url) : "refused"
+            if (response === "refused") {
               return yield* new HttpClientError.HttpClientError({
                 reason: new HttpClientError.TransportError({ request, description: "Failed to fetch" })
               })
             }
-            const response = answer(url)
             return response === undefined
               ? yield* Effect.never
               : HttpClientResponse.fromWeb(request, response)

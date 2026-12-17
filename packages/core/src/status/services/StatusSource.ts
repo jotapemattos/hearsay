@@ -1,7 +1,8 @@
 import type { FetchError } from "#domain/FetchError"
-import { type ProviderKind, UnreachableStatusPage, UnreadableStatusPage } from "#domain/Provider"
+import { BlockedStatusPage, type ProviderKind, UnreachableStatusPage, UnreadableStatusPage } from "#domain/Provider"
 import type { ReportedStatus } from "#domain/ReportedStatus"
-import { Context, Effect, Layer, Result } from "effect"
+import { Context, Duration, Effect, Layer, Result } from "effect"
+import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 import { BetterStackSource } from "./BetterStackSource.ts"
 import { CachetSource } from "./CachetSource.ts"
 import { InstatusSource } from "./InstatusSource.ts"
@@ -15,8 +16,20 @@ const kinds: ReadonlyArray<ProviderKind> = ["statuspage", "betterstack", "instat
 interface Detector {
   // Which platform a page runs on, found by reading it as every kind at
   // once and keeping the first, in `kinds` order, that decodes.
-  detect(statusUrl: string): Effect.Effect<ProviderKind, UnreadableStatusPage | UnreachableStatusPage>
+  detect(
+    statusUrl: string
+  ): Effect.Effect<ProviderKind, UnreadableStatusPage | BlockedStatusPage | UnreachableStatusPage>
 }
+
+// Whether anything answers at `url`, whatever it says. A `no-cors` request
+// completes even where the browser won't let us read the answer.
+const answers = (client: HttpClient.HttpClient, url: string) =>
+  client.execute(HttpClientRequest.get(url)).pipe(
+    Effect.timeout(Duration.seconds(10)),
+    Effect.isSuccess,
+    Effect.provideService(FetchHttpClient.RequestInit, { mode: "no-cors", cache: "no-store" }),
+    Effect.provideService(HttpClient.TracerPropagationEnabled, false)
+  )
 
 // Where a provider's claimed status comes from. Queries only ever ask this
 // service. Each provider kind has its own source with its own tag, such as
@@ -29,6 +42,7 @@ export class StatusSource extends Context.Service<StatusSource, StatusReporter &
   static readonly layer = Layer.effect(
     StatusSource,
     Effect.gen(function*() {
+      const client = yield* HttpClient.HttpClient
       const sources = {
         statuspage: yield* StatuspageSource,
         betterstack: yield* BetterStackSource,
@@ -43,12 +57,17 @@ export class StatusSource extends Context.Service<StatusSource, StatusReporter &
         )
         const index = results.findIndex(Result.isSuccess)
         if (index >= 0) return kinds[index]!
-        // Every kind failed. If any couldn't even connect, we can't tell
-        // whether the page is one we read.
+        // Every kind failed. If none failed to connect, the page is on no
+        // platform we read.
         const unreachable = results.some((result) =>
           Result.isFailure(result) && (result.failure._tag === "NetworkError" || result.failure._tag === "Timeout")
         )
-        return yield* unreachable ? new UnreachableStatusPage({ url: statusUrl }) : new UnreadableStatusPage({ url: statusUrl })
+        if (!unreachable) return yield* new UnreadableStatusPage({ url: statusUrl })
+        // Some couldn't connect. A browser reports a read it refuses the same
+        // way as no connection, so ask whether the page itself answers.
+        return yield* (yield* answers(client, statusUrl))
+          ? new BlockedStatusPage({ url: statusUrl })
+          : new UnreachableStatusPage({ url: statusUrl })
       })
       return StatusSource.of({
         reported: (page) => sources[page.kind].reported(page),

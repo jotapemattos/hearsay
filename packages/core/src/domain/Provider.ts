@@ -75,11 +75,17 @@ export class ProviderStoreError extends Schema.TaggedError<ProviderStoreError>()
 }) {}
 
 // Why a status page couldn't be added: no platform hearsay reads answered
-// at that address, or the address couldn't be reached to find out.
+// at that address, the page answers but a browser may not read it (it
+// redirects elsewhere without CORS headers, as status.instatus.com does),
+// or the address couldn't be reached to find out.
 export class UnreadableStatusPage extends Schema.TaggedError<UnreadableStatusPage>()("UnreadableStatusPage", {
   url: Schema.String
 }) {}
 
 export class UnreachableStatusPage extends Schema.TaggedError<UnreachableStatusPage>()("UnreachableStatusPage", {
+  url: Schema.String
+}) {}
+
+export class BlockedStatusPage extends Schema.TaggedError<BlockedStatusPage>()("BlockedStatusPage", {
   url: Schema.String
 }) {}

@@ -141,5 +141,15 @@ describe("StatusSource", () => {
         const error = yield* Effect.flip((yield* StatusSource).detect(statusUrl))
         assert.strictEqual(error._tag, "UnreachableStatusPage")
       }).pipe(withSource({ "/api/v2/summary.json": summary() })))
+
+    // status.instatus.com redirects to instat.us without CORS headers: the
+    // page loads, but every read of its API fails like no connection.
+    it.effect("tells a page a browser may not read from one it can't reach", () =>
+      Effect.gen(function*() {
+        const error = yield* Effect.flip((yield* StatusSource).detect(statusUrl))
+        assert.strictEqual(error._tag, "BlockedStatusPage")
+      }).pipe(Effect.provide(StatusSource.layerLive.pipe(Layer.provideMerge(FakeNetwork.layer((url) =>
+        url.pathname === "/" ? new Response("<html></html>") : "refused"
+      ))))))
   })
 })
