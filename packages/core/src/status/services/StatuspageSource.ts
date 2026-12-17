@@ -1,11 +1,10 @@
 import type { StatusPage } from "#domain/Provider"
 import { ComponentStatus, Indicator, type ReportedStatus } from "#domain/ReportedStatus"
-import { Context, Duration, Effect, Layer, Schema } from "effect"
-import { HttpClient, HttpClientResponse } from "effect/http"
-import { toFetchError } from "../../http/toFetchError.ts"
+import { Context, Effect, Layer, Schema } from "effect"
+import { HttpClient } from "effect/http"
+import { base, readJson } from "../../http/readJson.ts"
 import type { StatusReporter } from "./StatusReporter.ts"
 
-const timeout = Duration.seconds(10)
 
 // The parts of Atlassian Statuspage's `/api/v2/summary.json` we read. A Struct
 // ignores keys it doesn't list, so new fields in the API don't break decoding.
@@ -62,7 +61,7 @@ const toReportedStatus = (summary: SummaryJson): ReportedStatus => ({
 })
 
 export const summaryUrl = (page: StatusPage): string =>
-  `${page.statusUrl.replace(/\/+$/u, "")}/api/v2/summary.json`
+  `${base(page.statusUrl)}/api/v2/summary.json`
 
 // The source for providers whose page is hosted on Atlassian Statuspage,
 // which covers most of them (GitHub, Vercel, Cloudflare, npm…).
@@ -72,20 +71,9 @@ export class StatuspageSource extends Context.Service<StatuspageSource, StatusRe
   static readonly layer = Layer.effect(
     StatuspageSource,
     Effect.gen(function*() {
-      const client = (yield* HttpClient.HttpClient).pipe(HttpClient.filterStatusOk)
-
+      const client = yield* HttpClient.HttpClient
       const reported = Effect.fn("StatuspageSource.reported")(function*(page: StatusPage) {
-        const url = summaryUrl(page)
-        return yield* client.get(url).pipe(
-          Effect.flatMap(HttpClientResponse.schemaBodyJson(SummaryJson)),
-          Effect.timeout(timeout),
-          Effect.map(toReportedStatus),
-          Effect.mapError(toFetchError(url, timeout)),
-          // No `b3`/`traceparent` headers to third parties. Custom headers
-          // make the browser send a CORS preflight, and pages that don't
-          // allow them (status.openai.com) then fail as a network error.
-          Effect.provideService(HttpClient.TracerPropagationEnabled, false)
-        )
+        return toReportedStatus(yield* readJson(client, summaryUrl(page), SummaryJson))
       })
 
       return StatuspageSource.of({ reported })
