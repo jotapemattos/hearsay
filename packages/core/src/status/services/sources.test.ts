@@ -58,6 +58,21 @@ const cachetIncidents = {
   ]
 }
 
+const statuspal = (incidents: ReadonlyArray<Schema.Json> = []): Schema.Json => ({
+  status_page: { name: "Acme", url: "https://acme.com", subdomain: "acme", current_incident_type: null },
+  current_status_type: incidents.length === 0 ? null : "major",
+  services: [
+    { id: 1, name: "Web", current_incident_type: null, children: [] },
+    { id: 2, name: "API", current_incident_type: "major", children: [{ id: 3, name: "Webhooks", current_incident_type: "minor" }] }
+  ],
+  incidents,
+  maintenances: [],
+  upcoming_maintenances: [],
+  info_notices: []
+})
+const statuspalUrl = "https://acme.statuspal.io"
+const statuspalPath = "/api/v2/status_pages/acme/summary"
+
 // A network where only the given paths of the page answer; everything
 // else is a 404, as on a real page of another platform.
 type Site = Readonly<Record<string, Schema.Json>>
@@ -111,6 +126,40 @@ describe("StatusSource", () => {
       assert.strictEqual(status.updatedAt.toJSON(), "2026-12-17T00:40:00.000Z")
     }).pipe(withSource({ "/api/v1/components": cachetComponents, "/api/v1/incidents": cachetIncidents })))
 
+  it.effect("reads a Statuspal page from its subdomain, with the newest update of each incident", () =>
+    Effect.gen(function*() {
+      const status = yield* (yield* StatusSource).reported({ kind: "statuspal", statusUrl: statuspalUrl })
+      assert.strictEqual(status.indicator, "major")
+      assert.deepStrictEqual(status.components.map(({ name, status }) => [name, status]), [
+        ["Web", "operational"],
+        ["API", "major_outage"],
+        ["Webhooks", "partial_outage"]
+      ])
+      assert.deepStrictEqual(status.incidents.map(({ name, status, latestUpdate }) => [name, status, latestUpdate?.body]), [
+        ["API down", "monitoring", "A fix is out"]
+      ])
+      assert.deepStrictEqual(yield* (yield* FakeNetwork).requested, [`https://statuspal.io${statuspalPath}`])
+    }).pipe(withSource({
+      [statuspalPath]: statuspal([{
+        id: 9,
+        title: "API down",
+        type: "major",
+        starts_at: "2026-12-16T10:00:00Z",
+        url: "https://acme.statuspal.io/incidents/9",
+        updates: [
+          { type: "issue", description: "Looking into it", posted_at: "2026-12-16T10:00:00Z" },
+          { type: "monitoring", description: "A fix is out", posted_at: "2026-12-16T11:00:00Z" }
+        ]
+      }])
+    })))
+
+  it.effect("doesn't ask Statuspal about a page on its own domain", () =>
+    Effect.gen(function*() {
+      const error = yield* Effect.flip((yield* StatusSource).reported({ kind: "statuspal", statusUrl }))
+      assert.strictEqual(error._tag, "DecodeError")
+      assert.deepStrictEqual(yield* (yield* FakeNetwork).requested, [])
+    }).pipe(withSource({ [statuspalPath]: statuspal() })))
+
   describe("detect", () => {
     const detected = (paths: Site) =>
       Effect.gen(function*() {
@@ -127,6 +176,11 @@ describe("StatusSource", () => {
           "cachet"
         )
       }))
+
+    it.effect("tells a Statuspal page by its address", () =>
+      Effect.gen(function*() {
+        assert.strictEqual(yield* (yield* StatusSource).detect(statuspalUrl), "statuspal")
+      }).pipe(withSource({ [statuspalPath]: statuspal() })))
 
     // status.openbot.run: a page of its own, with HTML at every path.
     it.effect("refuses a page on no platform it reads", () =>
