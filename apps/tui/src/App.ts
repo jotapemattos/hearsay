@@ -4,7 +4,8 @@ import { workspaceLayer } from "@hearsay/core/workspace"
 import { Layer, Schema } from "effect"
 import { Command, Component, Router, RouterStack, UiSchema } from "effect/ui"
 import { AppRoute } from "./routes.ts"
-import { AddDefaultProviders, DashboardScreen } from "./screens/DashboardScreen.ts"
+import { AddDefaultProviders, DashboardScreen, RemoveProvider } from "./screens/DashboardScreen.ts"
+import { ProviderFormScreen, SaveProvider } from "./screens/ProviderFormScreen.ts"
 import { ProviderScreen } from "./screens/ProviderScreen.ts"
 
 const AppNavigation = Router.navigable(AppRoute)
@@ -31,8 +32,9 @@ const AppNoDeps = OpenTui.component({
   init: ($) => $.props.stack,
   update: {
     Navigated: ($, { navigation }) => $.set(RouterStack.follow(AppRoute, $.model, navigation)),
-    // Esc goes back a screen. A provider opened from the command line has no
-    // screen under it, so it goes to the dashboard; the dashboard quits.
+    // Esc goes back a screen. A screen opened from the command line has no
+    // screen under it, so it goes to the dashboard; the dashboard quits. The
+    // form hears Esc itself, since the field it's typing in takes keys.
     RequestedBack: ($) =>
       $.run(
         $.model.length > 1
@@ -57,16 +59,21 @@ const AppNoDeps = OpenTui.component({
         s.el("box").prop("visible", !covered).prop("flexGrow", 1).children(
           AppRoute.match(route, {
             Dashboard: () => DashboardScreen(s, { key: "dashboard", props: { active: !covered } }),
-            Provider: ({ params }) => ProviderScreen(s, { key: `provider-${params.id}`, props: params })
+            Provider: ({ params }) =>
+              ProviderScreen(s, { key: `provider-${params.id}`, props: { id: params.id, active: !covered } }),
+            NewProvider: () => ProviderFormScreen(s, { key: "new-provider", props: { id: null } }),
+            EditProvider: ({ params }) => ProviderFormScreen(s, { key: `edit-${params.id}`, props: params })
           })
         )
     }))
 })
 
 // The same shared services and queries as the web app, built once from the
-// dataset the command line picked, with this host's own Command on top.
+// dataset the command line picked, with this host's own Commands on top.
 export const App = AppNoDeps.pipe(
   Component.provide((props: AppProps) =>
-    AddDefaultProviders.layer.pipe(Layer.provideMerge(workspaceLayer(props.dataset)))
+    Layer.mergeAll(AddDefaultProviders.layer, SaveProvider.layer, RemoveProvider.layer).pipe(
+      Layer.provideMerge(workspaceLayer(props.dataset))
+    )
   )
 )

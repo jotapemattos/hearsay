@@ -10,12 +10,16 @@ import { summarize } from "@hearsay/core/summary"
 import { OpenTui, OpenTuiSubscription } from "@effect/ui-opentui"
 import { Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
-import { Head, UiSchema, type View } from "effect/ui"
+import { Command, Head, Router, UiSchema, type View } from "effect/ui"
 import { sparkline } from "../components/blocks.ts"
 import { color, toneColor } from "../components/theme.ts"
+import { AppRoute } from "../routes.ts"
+
+const AppNavigation = Router.navigable(AppRoute)
 
 export const ProviderScreenMessage = UiSchema.TaggedEnum({
-  RequestedRetry: {}
+  RequestedRetry: {},
+  RequestedEdit: {}
 })
 export type ProviderScreenMessage = typeof ProviderScreenMessage.Type
 
@@ -27,7 +31,8 @@ const logLength = 10
 
 export const ProviderScreen = OpenTui.component({
   name: "ProviderScreen",
-  props: Schema.Struct({ id: Schema.String }),
+  // Off while the edit form covers it: see `DashboardScreen`.
+  props: Schema.Struct({ id: Schema.String, active: Schema.Boolean }),
   model: Schema.Null,
   message: ProviderScreenMessage,
   // The dashboard's entries: the history is there at once.
@@ -54,21 +59,32 @@ export const ProviderScreen = OpenTui.component({
     RequestedRetry: ($) => {
       const provider = providerOf($.queries.providers, $.props.id)
       return provider === undefined ? $.model : $.run(RetryReportedStatus.make({ page: statusPageOf(provider) }))
-    }
+    },
+    RequestedEdit: ($) =>
+      providerOf($.queries.providers, $.props.id) === undefined
+        ? $.model
+        : $.run(AppNavigation.EditProvider.push({ params: { id: $.props.id } }).pipe(Command.asNoop))
   },
-  subscriptions: () => [OpenTuiSubscription.shortcuts([{ key: "r", message: ProviderScreenMessage.RequestedRetry() }])],
+  subscriptions: ({ props }) =>
+    props.active
+      ? [OpenTuiSubscription.shortcuts([
+        { key: "r", message: ProviderScreenMessage.RequestedRetry() },
+        { key: "e", message: ProviderScreenMessage.RequestedEdit() }
+      ])]
+      : [],
   head: ({ props, queries }) => [Head.title(`${providerOf(queries.providers, props.id)?.name ?? "Provider"} · hearsay`)],
   view: (h) => {
     const provider = providerOf(h.queries.providers, h.props.id)
     const footer = h.text.style({ fg: color.muted }).children(
-      h.b("↑↓"), " scroll  ", h.b("Esc"), " back  ", h.b("r"), " retry  ", h.b("q"), " quit"
+      h.b("↑↓"), " scroll  ", h.b("Esc"), " back  ", h.b("r"), " retry  ", h.b("e"), " edit  ", h.b("q"), " quit"
     )
     // The body scrolls when it's taller than the terminal: focused, the
-    // scrollbox takes the arrow keys itself. Its children keep their height
+    // scrollbox takes the arrow keys itself. Focus follows `active`, so it
+    // comes back once the edit form closes. Its children keep their height
     // rather than shrink to fit.
     const frame = (title: string, ...children: ReadonlyArray<OpenTui.NoTextInput<ProviderScreenMessage>>) =>
       h.box.style({ flexDirection: "column", paddingX: 1, border: true, flexGrow: 1 }).title(` ${title} `).children(
-        h.scrollbox.focused(true).style({ flexGrow: 1 }).children(...children),
+        h.scrollbox.focused(h.props.active).style({ flexGrow: 1 }).children(...children),
         footer
       )
 

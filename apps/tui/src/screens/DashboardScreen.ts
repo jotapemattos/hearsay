@@ -23,10 +23,17 @@ export const DashboardScreenMessage = UiSchema.TaggedEnum({
   RequestedOpen: {},
   RequestedRetry: {},
   RequestedDefaultProviders: {},
+  RequestedNewProvider: {},
+  RequestedEdit: {},
+  RequestedRemove: {},
+  ConfirmedRemove: {},
+  CancelledRemove: {},
   MeasuredList: { height: Schema.Number },
   Scrolled: {},
   SucceededAddDefaultProviders: {},
-  FailedAddDefaultProviders: { message: Schema.String }
+  FailedAddDefaultProviders: { message: Schema.String },
+  SucceededRemoveProvider: {},
+  FailedRemoveProvider: { message: Schema.String }
 })
 export type DashboardScreenMessage = typeof DashboardScreenMessage.Type
 
@@ -44,6 +51,26 @@ export class AddDefaultProviders extends Command.Service<AddDefaultProviders>()(
           Effect.match({
             onSuccess: () => DashboardScreenMessage.SucceededAddDefaultProviders(),
             onFailure: (error) => DashboardScreenMessage.FailedAddDefaultProviders({ message: error.message })
+          })
+        )
+    })
+  )
+}
+
+// Takes a provider off the list, as the web's does. Its samples stay in
+// `Timelines` under its URLs, so adding it back continues where it stopped.
+export class RemoveProvider extends Command.Service<RemoveProvider>()(
+  "providers/RemoveProvider",
+  { args: { id: Schema.String }, success: DashboardScreenMessage, invalidates: () => [ProvidersTag] }
+) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function*() {
+      const store = yield* ProviderStore
+      return ({ id }) =>
+        store.remove(id).pipe(
+          Effect.match({
+            onSuccess: () => DashboardScreenMessage.SucceededRemoveProvider(),
+            onFailure: (error) => DashboardScreenMessage.FailedRemoveProvider({ message: error.message })
           })
         )
     })
@@ -106,7 +133,16 @@ const keys = [
   { key: "return", message: DashboardScreenMessage.RequestedOpen() },
   { key: "enter", message: DashboardScreenMessage.RequestedOpen() },
   { key: "r", message: DashboardScreenMessage.RequestedRetry() },
-  { key: "a", message: DashboardScreenMessage.RequestedDefaultProviders() }
+  { key: "a", message: DashboardScreenMessage.RequestedDefaultProviders() },
+  { key: "n", message: DashboardScreenMessage.RequestedNewProvider() },
+  { key: "e", message: DashboardScreenMessage.RequestedEdit() },
+  { key: "d", message: DashboardScreenMessage.RequestedRemove() }
+]
+
+// While a removal waits for an answer, only the answer is heard.
+const confirmKeys = [
+  { key: "y", message: DashboardScreenMessage.ConfirmedRemove() },
+  { key: "n", message: DashboardScreenMessage.CancelledRemove() }
 ]
 
 // Column widths in cells, which leave the claim 23 cells in an 80-column
@@ -122,7 +158,9 @@ export const DashboardScreen = OpenTui.component({
   model: Schema.Struct({
     selectedId: Schema.NullOr(Schema.String),
     problem: Schema.NullOr(Schema.String),
-    scrollTop: Schema.Number
+    scrollTop: Schema.Number,
+    // The provider whose removal is being asked about.
+    removing: Schema.NullOr(Schema.String)
   }),
   message: DashboardScreenMessage,
   queries: {
@@ -142,7 +180,7 @@ export const DashboardScreen = OpenTui.component({
     }
   }
 }).make({
-  init: () => ({ selectedId: null, problem: null, scrollTop: 0 }),
+  init: () => ({ selectedId: null, problem: null, scrollTop: 0, removing: null }),
   update: {
     // Moving measures the list, and `MeasuredList` scrolls it to follow.
     RequestedPrevious: ($) =>
@@ -179,9 +217,30 @@ export const DashboardScreen = OpenTui.component({
         : $.evolve({ problem: null }).run(AddDefaultProviders.make({}))
     },
     SucceededAddDefaultProviders: ($) => $.model,
-    FailedAddDefaultProviders: ($, { message }) => $.evolve({ problem: message })
+    FailedAddDefaultProviders: ($, { message }) => $.evolve({ problem: message }),
+    RequestedNewProvider: ($) => $.run(AppNavigation.NewProvider.push().pipe(Command.asNoop)),
+    RequestedEdit: ($) => {
+      const provider = selectedOf(inDrawnOrder(providersOf($.queries.providers)), $.model.selectedId)
+      return provider === undefined
+        ? $.model
+        : $.run(AppNavigation.EditProvider.push({ params: { id: provider.id } }).pipe(Command.asNoop))
+    },
+    // Asks first, in the footer: y removes, n keeps.
+    RequestedRemove: ($) => {
+      const provider = selectedOf(inDrawnOrder(providersOf($.queries.providers)), $.model.selectedId)
+      return provider === undefined ? $.model : $.evolve({ removing: provider.id, problem: null })
+    },
+    ConfirmedRemove: ($) =>
+      $.model.removing === null
+        ? $.model
+        : $.evolve({ removing: null }).run(RemoveProvider.make({ id: $.model.removing })),
+    CancelledRemove: ($) => $.evolve({ removing: null }),
+    // The selection moves to the first row on its own: its id is gone.
+    SucceededRemoveProvider: ($) => $.model,
+    FailedRemoveProvider: ($, { message }) => $.evolve({ problem: message })
   },
-  subscriptions: ({ props }) => props.active ? [OpenTuiSubscription.shortcuts(keys)] : [],
+  subscriptions: ({ model, props }) =>
+    props.active ? [OpenTuiSubscription.shortcuts(model.removing === null ? keys : confirmKeys)] : [],
   head: () => [Head.title("hearsay")],
   view: (h, model) => {
     const providers = providersOf(h.queries.providers)
@@ -250,9 +309,15 @@ export const DashboardScreen = OpenTui.component({
       )
       : h.text(" ")
 
-    const footer = h.text.style({ fg: color.muted }).children(
-      h.b("↑↓"), " move  ", h.b("Enter"), " open  ", h.b("r"), " retry  ", h.b("q"), " quit"
-    )
+    const removing = providers.find((provider) => provider.id === model.removing)
+    const footer = removing === undefined
+      ? h.text.style({ fg: color.muted, wrapMode: "none", truncate: true }).children(
+        h.b("↑↓"), " move  ", h.b("Enter"), " open  ", h.b("r"), " retry  ",
+        h.b("n"), " new  ", h.b("e"), " edit  ", h.b("d"), " remove  ", h.b("q"), " quit"
+      )
+      : h.text.style({ fg: color.yellow }).children(
+        h.b(`Remove ${removing.name}?`), " It stops being polled.  ", h.b("y"), " remove  ", h.b("n"), " keep"
+      )
 
     const body = AsyncResult.match(h.queries.providers, {
       onInitial: () => [h.text.style({ fg: color.muted }).children("Loading providers…")],
@@ -265,7 +330,8 @@ export const DashboardScreen = OpenTui.component({
           ? [
             h.text(h.b("Nothing to compare yet.")),
             h.text("hearsay puts what a status page claims next to what your own probes see."),
-            h.text(h.b("a"), " add GitHub, npm, Vercel and others")
+            h.text(h.b("a"), " add GitHub, npm, Vercel and others"),
+            h.text(h.b("n"), " add your own")
           ]
           : [
             strip,
