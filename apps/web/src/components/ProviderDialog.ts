@@ -1,5 +1,6 @@
-import { newProviderId, Provider, ProviderDraft, ProvidersTag, WebUrl } from "@hearsay/core/domain/Provider"
-import { Effect, Option, Schema } from "effect"
+import { kindNames, newProviderId, Provider, ProviderDraft, ProvidersTag, WebUrl } from "@hearsay/core/domain/Provider"
+import { StatusSource } from "@hearsay/core/status/services/StatusSource"
+import { Effect, Match, Option, Schema } from "effect"
 import { Command, UiSchema, Validation } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { Button, Dialog, DialogDismissReason, Field, Form, Input } from "effect/ui/kit"
@@ -48,16 +49,23 @@ export const ProviderDialogMessage = UiSchema.TaggedEnum({
   LeftProviderField: { name: FieldName },
   SubmittedProviderForm: {},
   SucceededSaveProvider: { provider: Provider },
-  FailedSaveProvider: { message: Schema.String }
+  FailedSaveProvider: { message: Schema.String },
+  // The status page isn't one hearsay can read: shown on its field.
+  RejectedStatusUrl: { message: Schema.String }
 })
 
 export const ProviderDialogEvents = UiSchema.TaggedEnum({
   Saved: { provider: Provider }
 })
 
+const platforms = `${kindNames.statuspage} (incident.io too), ${kindNames.betterstack}, ${kindNames.instatus} and ${kindNames.cachet}`
+
 // Adds a provider, or replaces the one with `id`. A new provider's id is
-// made from its name here, against the ids already stored. Only the dialog
-// issues it, so the body answers with the dialog's own messages.
+// made from its name here, against the ids already stored. The status page
+// is read first to learn its platform, so a page hearsay can't read is
+// refused rather than saved to fail on every poll. An edit that keeps the
+// address keeps its platform without asking again. Only the dialog issues
+// it, so the body answers with the dialog's own messages.
 export class SaveProvider extends Command.Service<SaveProvider>()(
   "providers/SaveProvider",
   {
@@ -69,16 +77,27 @@ export class SaveProvider extends Command.Service<SaveProvider>()(
   static readonly layer = this.toLayer(
     Effect.gen(function*() {
       const store = yield* ProviderStore
+      const source = yield* StatusSource
       return ({ draft, id }) =>
         Effect.gen(function*() {
-          const taken = (yield* store.list).map((provider) => provider.id)
-          const provider: Provider = { ...draft, id: id ?? newProviderId(draft.name, taken), kind: "statuspage" }
+          const stored = yield* store.list
+          const existing = stored.find((provider) => provider.id === id)
+          const kind = existing?.statusUrl === draft.statusUrl ? existing.kind : yield* source.detect(draft.statusUrl)
+          const taken = stored.map((provider) => provider.id)
+          const provider: Provider = { ...draft, id: id ?? newProviderId(draft.name, taken), kind }
           yield* store.save(provider)
           return provider
         }).pipe(
           Effect.match({
             onSuccess: (provider) => ProviderDialogMessage.SucceededSaveProvider({ provider }),
-            onFailure: (error) => ProviderDialogMessage.FailedSaveProvider({ message: error.message })
+            onFailure: Match.valueTags({
+              UnreadableStatusPage: () =>
+                // The field's hint already names the platforms it reads.
+                ProviderDialogMessage.RejectedStatusUrl({ message: "hearsay can't read this page: it isn't on any of those platforms." }),
+              UnreachableStatusPage: () =>
+                ProviderDialogMessage.RejectedStatusUrl({ message: "Couldn't reach this page to check it. Try again once you're online." }),
+              ProviderStoreError: ({ message }) => ProviderDialogMessage.FailedSaveProvider({ message })
+            })
           })
         )
     })
@@ -90,7 +109,7 @@ const fieldLabels = {
   group: { label: "Group", hint: null, placeholder: "work" },
   statusUrl: {
     label: "Status page",
-    hint: "An Atlassian Statuspage, the kind most vendors use.",
+    hint: `Its platform is detected: ${platforms}.`,
     placeholder: "https://www.githubstatus.com"
   },
   probeUrl: {
@@ -148,7 +167,9 @@ export const ProviderDialog = Html.component({
     },
     SucceededSaveProvider: ($, { provider }) =>
       $.evolve({ open: false }).emit(ProviderDialogEvents.Saved({ provider })),
-    FailedSaveProvider: ($, { message }) => $.evolve({ problem: message })
+    FailedSaveProvider: ($, { message }) => $.evolve({ problem: message }),
+    // `reject` shows the error on the field until its value changes.
+    RejectedStatusUrl: ($, { message }) => $.evolve({ form: ProviderForm.reject($.model.form, { statusUrl: [message] }) })
   },
   view: (h, model) => {
     const { fields } = ProviderForm.validate(model.form)
