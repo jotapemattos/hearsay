@@ -8,10 +8,11 @@ import { CachetSource } from "./CachetSource.ts"
 import { InstatusSource } from "./InstatusSource.ts"
 import type { StatusReporter } from "./StatusReporter.ts"
 import { StatuspageSource } from "./StatuspageSource.ts"
+import { StatuspalSource } from "./StatuspalSource.ts"
 
 // The order kinds are tried in when more than one answers: most pages are
 // Statuspage, and its API is the most specific.
-const kinds: ReadonlyArray<ProviderKind> = ["statuspage", "betterstack", "instatus", "cachet"]
+const kinds: ReadonlyArray<ProviderKind> = ["statuspage", "betterstack", "instatus", "cachet", "statuspal"]
 
 interface Detector {
   // Which platform a page runs on, found by reading it as every kind at
@@ -47,7 +48,8 @@ export class StatusSource extends Context.Service<StatusSource, StatusReporter &
         statuspage: yield* StatuspageSource,
         betterstack: yield* BetterStackSource,
         instatus: yield* InstatusSource,
-        cachet: yield* CachetSource
+        cachet: yield* CachetSource,
+        statuspal: yield* StatuspalSource
       } satisfies Record<ProviderKind, StatusReporter>
       const detect = Effect.fn("StatusSource.detect")(function*(statusUrl: string) {
         const results = yield* Effect.forEach(
@@ -79,7 +81,7 @@ export class StatusSource extends Context.Service<StatusSource, StatusReporter &
   // Every kind's live source, talking to the real status pages. Requires
   // only an `HttpClient`, which the entry module provides.
   static readonly layerLive = StatusSource.layer.pipe(
-    Layer.provide([StatuspageSource.layer, BetterStackSource.layer, InstatusSource.layer, CachetSource.layer])
+    Layer.provide([StatuspageSource.layer, BetterStackSource.layer, InstatusSource.layer, CachetSource.layer, StatuspalSource.layer])
   )
 
   // Answers from a table keyed by status page URL instead of the network,

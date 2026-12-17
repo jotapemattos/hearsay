@@ -3,15 +3,16 @@ import { Query } from "effect/ui"
 
 // How a provider publishes its status: the platform its page runs on. Each
 // kind has its own StatusSource Layer. "statuspage" also covers pages that
-// copy Atlassian's API, such as incident.io's.
-export const ProviderKind = Schema.Literals(["statuspage", "betterstack", "instatus", "cachet"])
+// copy Atlassian's API, such as incident.io's and OpenStatus's.
+export const ProviderKind = Schema.Literals(["statuspage", "betterstack", "instatus", "cachet", "statuspal"])
 export type ProviderKind = typeof ProviderKind.Type
 
 export const kindNames = {
   statuspage: "Atlassian Statuspage",
   betterstack: "Better Stack",
   instatus: "Instatus",
-  cachet: "Cachet"
+  cachet: "Cachet",
+  statuspal: "Statuspal"
 } satisfies Record<ProviderKind, string>
 
 export const Provider = Schema.Struct({
