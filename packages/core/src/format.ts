@@ -66,7 +66,14 @@ export const sinceLabel = (at: DateTime.Utc, now: DateTime.Utc): string => {
 export const fetchErrorLabel = (error: FetchError, subject: "status page" | "probe"): string =>
   Match.valueTags(error, {
     Timeout: ({ afterMillis }) => `Timed out after ${afterMillis / 1000}s`,
-    HttpError: ({ status }) => subject === "status page" ? `Status page answered ${status}` : `Answered ${status}`,
+    // A status page with no API where its kind keeps one (404) isn't down:
+    // it's one hearsay doesn't know how to read.
+    HttpError: ({ status }) =>
+      subject === "probe"
+        ? `Answered ${status}`
+        : status === 404
+        ? "hearsay can't read this page"
+        : `Status page answered ${status}`,
     NetworkError: () => subject === "status page" ? "Couldn't reach the status page" : "Couldn't reach it",
     DecodeError: () => subject === "status page" ? "Status page sent something unexpected" : "Unexpected response"
   })
