@@ -20,14 +20,14 @@ export const datasetLayer = (dataset: Dataset) => {
       return Layer.mergeAll(
         ProviderStore.layerKeyValueStore,
         StatusSource.layerLive,
-        Prober.layerBrowser,
+        Prober.layerFetch,
         Timelines.layerMemory()
       )
     case "first-run":
       return Layer.mergeAll(
         ProviderStore.layerMemory([]),
         StatusSource.layerLive,
-        Prober.layerBrowser,
+        Prober.layerFetch,
         Timelines.layerMemory()
       )
     case "worst-case":

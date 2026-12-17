@@ -7,9 +7,9 @@ import { Prober } from "./Prober.ts"
 const probe = (answer: (url: URL) => Response | undefined) =>
   Effect.gen(function*() {
     return yield* (yield* Prober).probe("https://api.example.com")
-  }).pipe(Effect.provide(Prober.layerBrowser), Effect.provide(FakeNetwork.layer(answer)))
+  }).pipe(Effect.provide(Prober.layerFetch), Effect.provide(FakeNetwork.layer(answer)))
 
-describe("Prober.layerBrowser", () => {
+describe("Prober.layerFetch", () => {
   // In the browser a `no-cors` answer is opaque, with status 0. Anything
   // short of a 5xx means the service is there.
   it.effect("counts any answer below 500 as up, and measures it", () =>

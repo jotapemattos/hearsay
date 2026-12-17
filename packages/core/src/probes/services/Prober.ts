@@ -5,17 +5,19 @@ import { toFetchError } from "../../http/toFetchError.ts"
 
 const timeout = Duration.seconds(10)
 
-// Checks a provider's own service from this browser: the "we see" half.
+// Checks a provider's own service from where hearsay runs: the "we see"
+// half.
 // A probe succeeds with its latency in milliseconds.
 export class Prober extends Context.Service<Prober, {
   probe(url: string): Effect.Effect<number, FetchError>
 }>()("hearsay/probes/Prober") {
-  // Probes with `fetch` in `no-cors` mode. Most APIs don't allow other
-  // origins to read their responses, but a no-cors request still completes,
-  // or fails, like any other: that's enough to measure reachability and
-  // latency. The response is opaque (status 0), so only a readable 5xx counts
-  // as an HTTP error.
-  static readonly layerBrowser = Layer.effect(
+  // Probes with `fetch` in `no-cors` mode. In a browser, most APIs don't
+  // allow other origins to read their responses, but a no-cors request still
+  // completes, or fails, like any other: that's enough to measure
+  // reachability and latency. The response is opaque (status 0), so only a
+  // readable 5xx counts as an HTTP error. Bun has no origins and ignores the
+  // mode, so the terminal reads the real status.
+  static readonly layerFetch = Layer.effect(
     Prober,
     Effect.gen(function*() {
       const client = yield* HttpClient.HttpClient
