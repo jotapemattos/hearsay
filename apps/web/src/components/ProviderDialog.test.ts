@@ -4,7 +4,8 @@ import { Effect, Layer } from "effect"
 import { Story } from "effect/ui/testing"
 import { ProviderStore } from "@hearsay/core/providers/services/ProviderStore"
 import { StatusSource } from "@hearsay/core/status/services/StatusSource"
-import { ProviderDialog, ProviderDialogEvents, ProviderDialogMessage, ProviderForm, SaveProvider } from "./ProviderDialog.ts"
+import { ProviderForm } from "@hearsay/core/providers/ProviderForm"
+import { ProviderDialog, ProviderDialogEvents, ProviderDialogMessage, SaveProvider } from "./ProviderDialog.ts"
 
 const github: Provider = {
   id: "github",

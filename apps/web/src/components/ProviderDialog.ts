@@ -1,46 +1,17 @@
-import { kindNames, newProviderId, Provider, ProviderDraft, ProvidersTag, WebUrl } from "@hearsay/core/domain/Provider"
-import { StatusSource } from "@hearsay/core/status/services/StatusSource"
-import { Effect, Match, Option, Schema } from "effect"
-import { Command, UiSchema, Validation } from "effect/ui"
+import { Provider, ProviderDraft, ProvidersTag } from "@hearsay/core/domain/Provider"
+import {
+  draftOf,
+  FieldName,
+  fieldLabels,
+  ProviderForm,
+  makeSaveDraft,
+  statusUrlProblem,
+  valuesOf
+} from "@hearsay/core/providers/ProviderForm"
+import { Effect, Option, Schema } from "effect"
+import { Command, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { Button, Dialog, DialogDismissReason, Field, Form, Input } from "effect/ui/kit"
-import { ProviderStore } from "@hearsay/core/providers/services/ProviderStore"
-
-const isWebUrl = Schema.is(WebUrl)
-
-// The form's rules, for showing errors while typing. `ProviderDraft` is
-// still what decides at submit: these only say why a field doesn't decode.
-// Values are kept as typed and trimmed when checked.
-export const ProviderForm = Validation.make({
-  name: { required: "Give it a name", rules: [[(name) => name.trim().length <= 60, "At most 60 characters"]] },
-  group: { required: "Pick a group", rules: [[(group) => group.trim().length <= 40, "At most 40 characters"]] },
-  statusUrl: {
-    required: "Add its status page address",
-    rules: [[(url) => isWebUrl(url.trim()), "Use a full address, like https://status.example.com"]]
-  },
-  // Optional: without it the row shows "No probe".
-  probeUrl: {
-    rules: [[(url) => isWebUrl(url.trim()), "Use a full address, like https://api.example.com"]]
-  }
-}, { mode: "onBlur" })
-
-const FieldName = Schema.Literals(["name", "group", "statusUrl", "probeUrl"])
-type FieldName = typeof FieldName.Type
-
-// The form's values decoded at the boundary. An empty probe address means
-// none, so the key is left out rather than set to "".
-const toDraft = (values: Record<FieldName, string>): Option.Option<ProviderDraft> => {
-  const probeUrl = values.probeUrl.trim()
-  const required = { name: values.name.trim(), group: values.group.trim(), statusUrl: values.statusUrl.trim() }
-  return Schema.decodeUnknownOption(ProviderDraft)(probeUrl === "" ? required : { ...required, probeUrl })
-}
-
-const valuesOf = (provider: Provider | null, group: string) => ({
-  name: provider?.name ?? "",
-  group: provider?.group ?? group,
-  statusUrl: provider?.statusUrl ?? "",
-  probeUrl: provider?.probeUrl ?? ""
-})
 
 export const ProviderDialogMessage = UiSchema.TaggedEnum({
   RequestedOpenProviderDialog: {},
@@ -58,14 +29,8 @@ export const ProviderDialogEvents = UiSchema.TaggedEnum({
   Saved: { provider: Provider }
 })
 
-const platforms = `${kindNames.statuspage} (incident.io too), ${kindNames.betterstack}, ${kindNames.instatus} and ${kindNames.cachet}`
-
-// Adds a provider, or replaces the one with `id`. A new provider's id is
-// made from its name here, against the ids already stored. The status page
-// is read first to learn its platform, so a page hearsay can't read is
-// refused rather than saved to fail on every poll. An edit that keeps the
-// address keeps its platform without asking again. Only the dialog issues
-// it, so the body answers with the dialog's own messages.
+// Saves the dialog's draft, answered with the dialog's own messages. Only
+// the dialog issues it. What saving does is shared: see `makeSaveDraft`.
 export class SaveProvider extends Command.Service<SaveProvider>()(
   "providers/SaveProvider",
   {
@@ -76,52 +41,20 @@ export class SaveProvider extends Command.Service<SaveProvider>()(
 ) {
   static readonly layer = this.toLayer(
     Effect.gen(function*() {
-      const store = yield* ProviderStore
-      const source = yield* StatusSource
+      const saveDraft = yield* makeSaveDraft
       return ({ draft, id }) =>
-        Effect.gen(function*() {
-          const stored = yield* store.list
-          const existing = stored.find((provider) => provider.id === id)
-          const kind = existing?.statusUrl === draft.statusUrl ? existing.kind : yield* source.detect(draft.statusUrl)
-          const taken = stored.map((provider) => provider.id)
-          const provider: Provider = { ...draft, id: id ?? newProviderId(draft.name, taken), kind }
-          yield* store.save(provider)
-          return provider
-        }).pipe(
+        saveDraft(id, draft).pipe(
           Effect.match({
             onSuccess: (provider) => ProviderDialogMessage.SucceededSaveProvider({ provider }),
-            onFailure: Match.valueTags({
-              UnreadableStatusPage: () =>
-                // The field's hint already names the platforms it reads.
-                ProviderDialogMessage.RejectedStatusUrl({ message: "hearsay can't read this page: it isn't on any of those platforms." }),
-              BlockedStatusPage: () =>
-                ProviderDialogMessage.RejectedStatusUrl({
-                  message: "This page answers, but won't let a browser read it. If it moves you to another address, add that one."
-                }),
-              UnreachableStatusPage: () =>
-                ProviderDialogMessage.RejectedStatusUrl({ message: "Couldn't reach this page to check it. Try again once you're online." }),
-              ProviderStoreError: ({ message }) => ProviderDialogMessage.FailedSaveProvider({ message })
-            })
+            onFailure: (error) =>
+              error._tag === "ProviderStoreError"
+                ? ProviderDialogMessage.FailedSaveProvider({ message: error.message })
+                : ProviderDialogMessage.RejectedStatusUrl({ message: statusUrlProblem(error) })
           })
         )
     })
   )
 }
-
-const fieldLabels = {
-  name: { label: "Name", hint: null, placeholder: "GitHub" },
-  group: { label: "Group", hint: null, placeholder: "work" },
-  statusUrl: {
-    label: "Status page",
-    hint: `Its platform is detected: ${platforms}.`,
-    placeholder: "https://www.githubstatus.com"
-  },
-  probeUrl: {
-    label: "Probe address (optional)",
-    hint: "Something of theirs we can reach ourselves, such as their API.",
-    placeholder: "https://api.github.com"
-  }
-} satisfies Record<FieldName, { readonly label: string; readonly hint: string | null; readonly placeholder: string }>
 
 // The add and edit dialog, with its own trigger. `provider` null adds one.
 // The dialog owns the draft while it's open: the parent only hears `Saved`.
@@ -161,8 +94,7 @@ export const ProviderDialog = Html.component({
     LeftProviderField: ($, { name }) => $.evolve({ form: ProviderForm.blur(name) }),
     SubmittedProviderForm: ($) => {
       const form = ProviderForm.submit($.model.form)
-      const draft = Option.flatMap(ProviderForm.validate(form).value, toDraft)
-      return Option.match(draft, {
+      return Option.match(draftOf(form), {
         // Every field now shows its error, and `Form` focuses the first one.
         onNone: () => $.evolve({ form }),
         onSome: (draft) =>
