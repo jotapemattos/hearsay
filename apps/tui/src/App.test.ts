@@ -11,9 +11,12 @@ import { AppRoute } from "./routes.ts"
 
 // The same world as the web app's tests: every status page says all is
 // well and every probe target answers, except GitHub's API, which fails from
-// the start: a silent outage.
+// the start: a silent outage. OpenBot's page is HTML at every path, on no
+// platform hearsay reads.
 const network = FakeNetwork.layer((url) =>
-  url.pathname.endsWith("/summary.json")
+  url.hostname === "status.openbot.run"
+    ? new Response("<html></html>", { status: 404 })
+    : url.pathname.endsWith("/summary.json")
     ? json(summary())
     : url.hostname === "api.github.com"
     ? new Response(null, { status: 503 })
@@ -109,6 +112,87 @@ layer(appTest(AppRoute.Dashboard.href()), { buildPerTest: true })("App", (it) =>
       yield* play.pressKey("return")
       yield* play.pressKey("q")
       assert.strictEqual(yield* quits, 1)
+    }))
+})
+
+layer(appTest(AppRoute.Dashboard.href()), { buildPerTest: true })("App managing providers", (it) => {
+  const allWell = Locator.text("All Systems Operational")
+  // The form's title is drawn in its border: its footer is text.
+  const form = Locator.text("next field")
+
+  it.effect("adds a provider from the form, in the first group", () =>
+    Effect.gen(function*() {
+      const play = yield* start
+      yield* play.expect(allWell).toHaveCount(7)
+      yield* play.pressKey("n")
+      yield* play.expect(form).toExist()
+      yield* play.type("Fly.io")
+      // The group starts as the first one in use; the status page is next.
+      yield* play.pressKey("tab")
+      yield* play.pressKey("tab")
+      yield* play.type("https://status.flyio.net")
+      yield* play.pressKey("return")
+      yield* play.expect(form).toBeAbsent()
+      yield* play.expect(Locator.text("Fly.io")).toExist()
+      yield* play.expect(Locator.text("WORK  5 providers")).toExist()
+      yield* play.expect(allWell).toHaveCount(8)
+    }))
+
+  it.effect("shows every error on Enter, and saves nothing", () =>
+    Effect.gen(function*() {
+      const play = yield* start
+      yield* play.pressKey("n")
+      yield* play.pressKey("return")
+      yield* play.expect(Locator.text("Give it a name")).toExist()
+      yield* play.expect(Locator.text("Add its status page address")).toExist()
+      yield* play.pressKey("escape")
+      yield* play.expect(allWell).toHaveCount(7)
+      assert.strictEqual(yield* quits, 0)
+    }))
+
+  it.effect("refuses a page on no platform it reads, on its field", () =>
+    Effect.gen(function*() {
+      const play = yield* start
+      yield* play.pressKey("n")
+      yield* play.type("OpenBot")
+      yield* play.pressKey("tab")
+      yield* play.pressKey("tab")
+      yield* play.type("https://status.openbot.run")
+      yield* play.pressKey("return")
+      yield* play.expect(Locator.text("hearsay can't read this page")).toExist()
+      yield* play.expect(form).toExist()
+    }))
+
+  it.effect("edits the selected provider, keeping its place", () =>
+    Effect.gen(function*() {
+      const play = yield* start
+      yield* play.expect(allWell).toHaveCount(7)
+      yield* play.pressKey("e")
+      yield* play.expect(form).toExist()
+      yield* play.type(" Enterprise")
+      yield* play.pressKey("return")
+      yield* play.expect(form).toBeAbsent()
+      yield* play.expect(Locator.text("GitHub Enterprise")).toExist()
+      yield* play.expect(allWell).toHaveCount(7)
+    }))
+
+  it.effect("asks before removing, and keeps it on n", () =>
+    Effect.gen(function*() {
+      const play = yield* start
+      yield* play.expect(allWell).toHaveCount(7)
+      yield* play.pressKey("d")
+      yield* play.expect(Locator.text("Remove GitHub?")).toExist()
+      // Other keys aren't heard while it asks.
+      yield* play.pressKey("down")
+      yield* play.expectIgnored()
+      yield* play.pressKey("n")
+      yield* play.expect(Locator.text("Remove GitHub?")).toBeAbsent()
+      yield* play.expect(allWell).toHaveCount(7)
+
+      yield* play.pressKey("d")
+      yield* play.pressKey("y")
+      yield* play.expect(Locator.text("githubstatus.com")).toBeAbsent()
+      yield* play.expect(allWell).toHaveCount(6)
     }))
 })
 
