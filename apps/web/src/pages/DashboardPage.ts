@@ -1,9 +1,10 @@
 import { ProviderDialog } from "#components/ProviderDialog"
 import { ProviderRow, RowSkeleton } from "#components/ProviderRow"
-import { SignalStrip } from "#components/SignalStrip"
-import { count } from "@hearsay/core/format"
+import { Exhibit } from "#components/Exhibit"
 import { type Provider, ProvidersTag, type ProviderStoreError, statusPageOf } from "@hearsay/core/domain/Provider"
-import { isSilentOutage, latestReport, looksLikeItsMe } from "@hearsay/core/domain/Signals"
+import { latestReport, looksLikeItsMe } from "@hearsay/core/domain/Signals"
+import { summarize, verdictOf } from "@hearsay/core/summary"
+import { headline } from "@hearsay/core/testimony"
 import { ListProviders } from "@hearsay/core/queries/ListProviders"
 import { WatchProbes } from "@hearsay/core/queries/WatchProbes"
 import { WatchReported } from "@hearsay/core/queries/WatchReported"
@@ -18,7 +19,8 @@ export const DashboardPageMessage = UiSchema.TaggedEnum({
   SucceededAddDefaultProviders: {},
   FailedAddDefaultProviders: { message: Schema.String },
   SavedProvider: {},
-  FailedRow: { id: Schema.String }
+  FailedRow: { id: Schema.String },
+  PickedFilter: { filter: Schema.Literals(["all", "issues"]) }
 })
 
 // Fills an empty list with the default providers. `invalidates` refetches
@@ -41,15 +43,17 @@ export class AddDefaultProviders extends Command.Service<AddDefaultProviders>()(
   )
 }
 
-const groupsOf = (providers: ReadonlyArray<Provider>) =>
-  Object.entries(Array.groupBy(providers, (provider) => provider.group))
-
 const providersOf = (result: AsyncResult.AsyncResult<ReadonlyArray<Provider>, ProviderStoreError>) =>
   AsyncResult.isSuccess(result) ? result.value : []
 
 export const DashboardPage = Html.component({
   name: "DashboardPage",
-  model: Schema.Struct({ problem: Schema.NullOr(Schema.String) }),
+  model: Schema.Struct({
+    problem: Schema.NullOr(Schema.String),
+    // Which rows the board shows: every provider, or only those with a
+    // problem.
+    filter: Schema.Literals(["all", "issues"])
+  }),
   message: DashboardPageMessage,
   queries: {
     providers: { query: ListProviders, args: () => ({}) },
@@ -68,7 +72,7 @@ export const DashboardPage = Html.component({
     }
   }
 }).make({
-  init: () => ({ problem: null }),
+  init: () => ({ problem: null, filter: "all" as const }),
   update: {
     ClickedAddDefaultProviders: ($) => $.evolve({ problem: null }).run(AddDefaultProviders.make({})),
     SucceededAddDefaultProviders: ($) => $.model,
@@ -76,28 +80,40 @@ export const DashboardPage = Html.component({
     // The list refetches by itself: `SaveProvider` invalidates it.
     SavedProvider: ($) => $.model,
     // A row whose own code fails shows its fallback; nothing else changes.
-    FailedRow: ($) => $.model
+    FailedRow: ($) => $.model,
+    PickedFilter: ($, { filter }) => $.evolve({ filter })
   },
   view: (h, model) => {
     const providers = providersOf(h.queries.providers)
     const groups = Array.dedupe(providers.map((provider) => provider.group))
-    const reportOf = (provider: Provider) => {
-      const result = h.queries.reported.find(({ args }) => args.page.statusUrl === provider.statusUrl)?.result
-      return result !== undefined && AsyncResult.isSuccess(result) ? result.value : undefined
-    }
-    const observedOf = (provider: Provider) => {
-      const result = h.queries.observed.find(({ args }) => args.url === provider.probeUrl)?.result
-      return result !== undefined && AsyncResult.isSuccess(result) ? result.value : undefined
-    }
-    const reports = providers.map((provider) => {
-      const reported = reportOf(provider)
+    const reportedOf = (provider: Provider) =>
+      h.queries.reported.find(({ args }) => args.page.statusUrl === provider.statusUrl)?.result
+    const observedOf = (provider: Provider) =>
+      h.queries.observed.find(({ args }) => args.url === provider.probeUrl)?.result
+    const valueOf = <A>(result: AsyncResult.AsyncResult<A, unknown> | undefined) =>
+      result !== undefined && AsyncResult.isSuccess(result) ? result.value : undefined
+    const summaries = providers.map((provider) => summarize(provider, reportedOf(provider), observedOf(provider)))
+    const itsMe = looksLikeItsMe(providers.map((provider) => {
+      const reported = valueOf(reportedOf(provider))
       return reported === undefined ? undefined : latestReport(reported)
-    })
-    const silent = providers.filter((provider) => {
-      const reported = reportOf(provider)
-      const observed = observedOf(provider)
-      return reported !== undefined && observed !== undefined && isSilentOutage(reported, observed)
-    })
+    }))
+    const tally = (wanted: ReadonlyArray<string>) =>
+      summaries.filter((summary) => wanted.includes(verdictOf(summary))).length
+
+    // Exhibit A: the first silent outage, with its latest claim and probes.
+    const exhibit = summaries.flatMap((summary) => {
+      if (!summary.silent) return []
+      const report = latestReport(valueOf(reportedOf(summary.provider)) ?? { samples: [] })
+      const observed = valueOf(observedOf(summary.provider))
+      return report?._tag === "Reported" && observed !== undefined
+        ? [{ provider: summary.provider, status: report.status, observed }]
+        : []
+    })[0]
+    // The board shows everyone else, all of them or only the troubled.
+    const rows = summaries.filter((summary) =>
+      summary.provider.id !== exhibit?.provider.id &&
+      (model.filter === "all" || !["operational", "loading"].includes(verdictOf(summary)))
+    ).map((summary) => summary.provider)
 
     const addProvider = ProviderDialog(h, {
       key: "add-provider",
@@ -107,9 +123,8 @@ export const DashboardPage = Html.component({
 
     return AsyncResult.match(h.queries.providers, {
       onInitial: () =>
-        h.section.class("group").children(
-          h.h2.class("group__header").children(h.span.class("skeleton").style({ width: "8rem" })),
-          h.ul.class("rows").children(RowSkeleton(h), RowSkeleton(h), RowSkeleton(h))
+        h.section.class("card", "board").children(
+          h.ul.class("board__rows").children(RowSkeleton(h), RowSkeleton(h), RowSkeleton(h))
         ),
       // Most likely the saved list no longer decodes. Starting over writes
       // the defaults without reading it.
@@ -144,40 +159,68 @@ export const DashboardPage = Html.component({
             ),
             model.problem !== null && h.p.class("form__problem").attr("role", "alert").children(model.problem)
           )
-          : h.div(
-            SignalStrip(h, { itsMe: looksLikeItsMe(reports), silent }),
-            h.div.class("columns").attr("aria-hidden", "true").children(
-              h.span("Provider"),
-              h.span(),
-              h.span("They say"),
-              h.span("We see"),
-              h.span()
-            ),
-            groupsOf(providers).map(([group, members]) =>
-              h.section.key(group).class("group").children(
-                h.h2.class("group__header").children(
-                  h.span.class("group__name").attr("title", group).children(group),
-                  h.span.class("group__count").children(count(members.length, "provider"))
+          : h.div.class("dashboard").children(
+            h.section.class("hero").children(
+              h.div.class("hero__text").children(
+                h.h1.class("hero__title").children("Is it ", h.span.class(itsMe && "hero__me").children("me"), ", or", h.br, "is it ", h.span.class("hero__them").children("them?")),
+                h.p.class("hero__answer").attr("role", "status").children(headline(summaries, itsMe))
+              ),
+              h.dl.class("scoreboard").children(
+                h.div.class("scoreboard__cell", "verdict-operational").children(
+                  h.dt("operational"),
+                  h.dd(String(tally(["operational"])))
                 ),
-                h.ul.class("rows").children(
+                h.div.class("scoreboard__cell", "verdict-degraded").children(
+                  h.dt("with issues"),
+                  h.dd(String(tally(["degraded", "outage", "maintenance", "unreachable"])))
+                ),
+                h.div.class("scoreboard__cell", "verdict-silent", tally(["silent"]) > 0 && "scoreboard__cell--lit")
+                  .children(
+                    h.dt("silent outage"),
+                    h.dd(String(tally(["silent"])))
+                  )
+              )
+            ),
+            exhibit !== undefined && Exhibit(h, exhibit.provider, exhibit.status, exhibit.observed),
+            h.section.class("card", "board").attr("aria-labelledby", h.id("board")).children(
+              h.header.class("card__header").children(
+                h.h2.attr("id", h.id("board")).children(exhibit === undefined ? "The room" : "The rest of the room"),
+                h.div.class("segmented").attrs({ role: "group", "aria-label": "Show" }).children(
+                  ([["all", "All"], ["issues", "Issues only"]] as const).map(([filter, label]) =>
+                    h.button.key(filter)
+                      .attr("aria-pressed", model.filter === filter ? "true" : "false")
+                      .on("click", DashboardPageMessage.PickedFilter({ filter }))
+                      .children(label)
+                  )
+                )
+              ),
+              h.div.class("board__row", "board__columns").attr("aria-hidden", "true").children(
+                h.span("Provider"),
+                h.span("They say"),
+                h.span("We see · last 20"),
+                h.span.class("board__num").children("p50"),
+                h.span.class("board__num").children("Uptime"),
+                h.span("Group")
+              ),
+              rows.length === 0
+                ? h.p.class("board__empty").children("Nobody else has a problem right now.")
+                : h.ul.class("board__rows").children(
                   // Each row is its own component watching its own entries,
                   // keyed by provider id: a slow or failing row never holds
                   // up the others. Every child is also a failure boundary.
-                  members.map((provider) =>
+                  rows.map((provider) =>
                     ProviderRow(h, {
                       key: provider.id,
                       props: { provider },
                       onFailure: () => DashboardPageMessage.FailedRow({ id: provider.id }),
                       fallback: () =>
-                        h.li.class("row").children(
-                          h.span.class("row__name").children(h.strong(provider.name)),
-                          h.span.class("row__dot", "tone-error"),
-                          h.span.class("row__status", "row__status--error").children("This row crashed")
+                        h.li.class("board__row").children(
+                          h.span.class("board__provider").children(h.strong(provider.name)),
+                          h.span.class("board__say", "row__status--error").children("This row crashed")
                         )
                     })
                   )
                 )
-              )
             )
           )
     })

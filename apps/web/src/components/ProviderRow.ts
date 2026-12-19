@@ -1,25 +1,44 @@
-import { isSilentOutage, latencies, latestProbe, latestReport, uptime } from "@hearsay/core/domain/Signals"
+import { latestProbe, medianLatency } from "@hearsay/core/domain/Signals"
 import type { ObservedStatus } from "@hearsay/core/domain/Observation"
 import { RetryReportedStatus } from "@hearsay/core/commands/RetryReportedStatus"
 import { Provider, statusPageOf } from "@hearsay/core/domain/Provider"
-import type { ReportedStatus } from "@hearsay/core/domain/ReportedStatus"
 import { WatchProbes } from "@hearsay/core/queries/WatchProbes"
 import { WatchReported } from "@hearsay/core/queries/WatchReported"
+import { type ClaimTone, summarize } from "@hearsay/core/summary"
 import { Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { UiSchema, type View } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { AppRoute } from "../routes.ts"
-import { count, fetchErrorLabel, host, indicatorTone, latencyLabel, missing, uptimeLabel } from "@hearsay/core/format"
-import { Sparkline } from "./Sparkline.ts"
+import { fetchErrorLabel, host, latencyLabel, missing, uptimeLabel } from "@hearsay/core/format"
+import { ProbeBars } from "./ProbeBars.ts"
 
 export const ProviderRowMessage = UiSchema.TaggedEnum({
   ClickedRetry: {}
 })
 export type ProviderRowMessage = typeof ProviderRowMessage.Type
 
-const incidentsLabel = (status: ReportedStatus): string =>
-  status.incidents.length === 0 ? "No incidents" : count(status.incidents.length, "incident")
+// The word in the pill: what the page claims, in short.
+const pillLabels = {
+  ok: "Operational",
+  minor: "Degraded",
+  major: "Partial outage",
+  critical: "Major outage",
+  maintenance: "Maintenance",
+  error: "Unreachable",
+  loading: "Checking"
+} satisfies Record<ClaimTone, string>
+
+// The pill borrows the verdict colours.
+const pillVerdicts = {
+  ok: "operational",
+  minor: "degraded",
+  major: "outage",
+  critical: "outage",
+  maintenance: "maintenance",
+  error: "unreachable",
+  loading: "loading"
+} satisfies Record<ClaimTone, string>
 
 const skeleton = <M>(h: Html.H<M>, width: string) => h.span.class("skeleton").style({ width })
 
@@ -48,70 +67,52 @@ export const ProviderRow = Html.component({
     const { provider } = h.props
     const reported = h.queries.reported
     const observed = h.queries.observed
-    const report = AsyncResult.isSuccess(reported) ? latestReport(reported.value) : undefined
-    const silent = AsyncResult.isSuccess(reported) && AsyncResult.isSuccess(observed) &&
-      isSilentOutage(reported.value, observed.value)
+    const summary = summarize(provider, reported, observed)
+    const { claim } = summary
+    const loading = claim.tone === "loading"
 
-    // They say: the latest read of the status page.
-    const claim: {
-      readonly tone: string
-      readonly text: View.Input<ProviderRowMessage>
-      readonly alert: boolean
-    } = AsyncResult.isFailure(reported)
-      ? { tone: "error", text: "Something went wrong", alert: true }
-      : report === undefined
-      ? { tone: "loading", text: skeleton(h, "60%"), alert: false }
-      : report._tag === "ReportFailed"
-      ? {
-        tone: "error",
-        text: h.span.attr("title", report.error.url).children(fetchErrorLabel(report.error, "status page")),
-        alert: true
-      }
-      : {
-        tone: indicatorTone(report.status.indicator),
-        text: h.span.attr("title", report.status.description).children(report.status.description),
-        alert: false
-      }
+    // They say: a pill with the claim in a word, then the page's own words.
+    const theySay: View.Input<ProviderRowMessage> = loading
+      ? skeleton(h, "60%")
+      : [
+        h.span.class("pill", `verdict-${pillVerdicts[claim.tone]}`).children(
+          h.span.class("dot", `verdict-${pillVerdicts[claim.tone]}`).attr("aria-hidden", "true"),
+          pillLabels[claim.tone]
+        ),
+        h.span.class("board__claim").attr("title", claim.text).children(claim.text),
+        claim.failed &&
+          // Named after the provider: a list of buttons all called "Retry"
+          // is ambiguous when read out of context by a screen reader.
+          h.button.class("retry").attr("aria-label", `Retry ${provider.name}`)
+            .disabled(reported.waiting || h.isRunning(RetryReportedStatus))
+            .on("click", ProviderRowMessage.ClickedRetry())
+            .children("Retry")
+      ]
 
-    // We see: latency over the last probes and the share that succeeded.
-    const evidence: View.Input<ProviderRowMessage> = probeArgs(provider) === undefined
+    // We see: the last probes, their median and the share that succeeded.
+    const probed = AsyncResult.isSuccess(observed) && observed.value.probes.length > 0
+    const weSee: View.Input<ProviderRowMessage> = probeArgs(provider) === undefined
       ? h.span.class("muted").children("No probe")
-      : AsyncResult.isSuccess(observed) && observed.value.probes.length > 0
-      ? h.span.class("evidence").attr("title", probeTitle(observed.value)).children(
-        Sparkline(h, latencies(observed.value)),
-        h.span.class("evidence__uptime").children(uptimeLabel(uptime(observed.value)))
-      )
+      : probed
+      ? h.span.attr("title", probeTitle(observed.value)).children(ProbeBars(h, summary.probes?.latencies ?? []))
       : AsyncResult.isFailure(observed)
       ? missing
-      : skeleton(h, "70%")
+      : skeleton(h, "80%")
+    const p50 = probed ? latencyLabel(medianLatency(observed.value)) : missing
+    const share = summary.probes === undefined ? missing : uptimeLabel(summary.probes.uptime)
 
-    const last: View.Input<ProviderRowMessage> = report?._tag === "ReportFailed"
-      // Named after the provider: a list of buttons all called "Retry" is
-      // ambiguous when read out of context by a screen reader.
-      ? h.button.class("retry").attr("aria-label", `Retry ${provider.name}`)
-        .disabled(reported.waiting || h.isRunning(RetryReportedStatus))
-        .on("click", ProviderRowMessage.ClickedRetry())
-        .children("Retry")
-      : report === undefined
-      ? skeleton(h, "80%")
-      : incidentsLabel(report.status)
-
-    return h.li.class("row", silent && "row--silent").attr("aria-busy", report === undefined ? "true" : "false")
+    return h.li.class("board__row", summary.silent && "row--silent").attr("aria-busy", loading ? "true" : "false")
       .children(
-        h.span.class("row__name").children(
+        h.span.class("board__provider").children(
           h.a.attr("href", AppRoute.Provider.href({ params: { id: provider.id } })).attr("title", provider.name)
             .children(provider.name),
-          h.small.attr("title", provider.statusUrl).children(host(provider.statusUrl))
+          h.small.class("mono").attr("title", provider.statusUrl).children(host(provider.statusUrl))
         ),
-        h.span.class("row__dot", `tone-${claim.tone}`).attr("aria-hidden", "true"),
-        h.span.class("row__status", claim.alert && "row__status--error")
-          .attr("role", claim.alert ? "alert" : "status")
-          .children(claim.text),
-        h.span.class("row__cell").children(
-          evidence,
-          silent && h.span.class("badge badge--silent").attr("title", "Silent outage: their page says all is well, our probes fail").children("Silent")
-        ),
-        h.span.class("row__cell", "row__cell--last").children(last)
+        h.span.class("board__say").attr("role", claim.failed ? "alert" : "status").children(theySay),
+        h.span.class("board__see").children(weSee),
+        h.span.class("board__num", "mono").children(p50),
+        h.span.class("board__num", "mono").children(share),
+        h.span.class("board__group").attr("title", provider.group).children(provider.group)
       )
   }
 })
@@ -125,16 +126,17 @@ const probeTitle = (observed: ObservedStatus): string => {
     : `Last probe: ${fetchErrorLabel(probe.error, "probe")}`
 }
 
-// A row before its provider is known, sized like a real one: the same five
+// A row before its provider is known, sized like a real one: the same six
 // cells, with bars where the text goes.
 export const RowSkeleton = <M>(h: Html.H<M>) =>
-  h.li.class("row").attr("aria-hidden", "true").children(
-    h.span.class("row__name").children(
+  h.li.class("board__row").attr("aria-hidden", "true").children(
+    h.span.class("board__provider").children(
       h.span.class("skeleton").style({ width: "50%" }),
       h.span.class("skeleton skeleton--small").style({ width: "70%" })
     ),
-    h.span.class("row__dot", "tone-loading"),
-    h.span.class("skeleton").style({ width: "60%" }),
-    h.span.class("skeleton").style({ width: "70%" }),
-    h.span.class("skeleton").style({ width: "80%" })
+    h.span.class("board__say").children(skeleton(h, "60%")),
+    h.span.class("board__see").children(skeleton(h, "80%")),
+    h.span.class("board__num").children(skeleton(h, "100%")),
+    h.span.class("board__num").children(skeleton(h, "100%")),
+    h.span.class("board__group").children(skeleton(h, "70%"))
   )

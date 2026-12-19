@@ -39,14 +39,14 @@ layer(AppTest, { buildPerTest: true })("App", (it) => {
     }))
 
   // Milestone 3's definition of done: turning off the network gives every
-  // row the right tagged error, and the strip says it's probably us.
+  // row the right tagged error, and the hero says it's probably us.
   it.effect("blames our connection when every page becomes unreachable", () =>
     Effect.gen(function*() {
       const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
       yield* (yield* FakeNetwork).setOnline(false)
       yield* TestClock.adjust("60 seconds")
       yield* play.expect(unreachable).toHaveCount(7)
-      yield* play.expect(Locator.text("It's probably you.")).toExist()
+      yield* play.expect(Locator.text("Probably you.")).toExist()
       yield* play.expect(HtmlLocator.role("button", { name: /^Retry / })).toHaveCount(7)
 
       // Back online, Retry reads GitHub's page at once, without waiting for
@@ -54,7 +54,7 @@ layer(AppTest, { buildPerTest: true })("App", (it) => {
       yield* (yield* FakeNetwork).setOnline(true)
       yield* play.click(HtmlLocator.role("button", { name: "Retry GitHub" }))
       yield* play.expect(unreachable).toHaveCount(6)
-      yield* play.expect(Locator.text("It's probably you.")).toBeAbsent()
+      yield* play.expect(Locator.text("Probably you.")).toBeAbsent()
     }))
 
   it.effect("calls out a vendor whose page is green while our probes fail", () =>
@@ -62,9 +62,20 @@ layer(AppTest, { buildPerTest: true })("App", (it) => {
       const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
       // Probes run at once and every 30 seconds: three failures by 60s.
       yield* TestClock.adjust("60 seconds")
-      yield* play.expect(Locator.inside(Locator.className("strip--silent"), HtmlLocator.role("link", { name: "GitHub" })))
-        .toExist()
-      yield* play.expect(Locator.className("row--silent")).toHaveCount(1)
+      // GitHub is put on the stand as Exhibit A, and the hero names it.
+      yield* play.expect(HtmlLocator.role("heading", { name: "Exhibit A: GitHub" })).toExist()
+      yield* play.expect(HtmlLocator.role("link", { name: "Open GitHub's case" }))
+        .toHaveAttribute("href", "/providers/github")
+      yield* play.expect(Locator.text("GitHub is keeping quiet about one")).toExist()
+    }))
+
+  it.effect("narrows the board to providers with a problem", () =>
+    Effect.gen(function*() {
+      const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
+      yield* play.expect(HtmlLocator.role("link", { name: "npm" })).toExist()
+      yield* play.click(HtmlLocator.role("button", { name: "Issues only" }))
+      yield* play.expect(HtmlLocator.role("link", { name: "npm" })).toBeAbsent()
+      yield* play.expect(Locator.text("Nobody else has a problem right now.")).toExist()
     }))
 
   it.effect("links each row to its provider's page", () =>

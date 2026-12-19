@@ -34,6 +34,12 @@
   font-variant-numeric: tabular-nums;
 }
 
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
 body {
   margin: 0;
 }
@@ -277,80 +283,12 @@ body {
   cursor: default;
 }
 
-.rows {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  border-top: 1px solid var(--line);
+a {
+  color: inherit;
 }
 
-/* Groups */
-
-.group + .group {
-  margin-top: 40px;
-}
-
-.group__header {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-  min-width: 0;
-  margin: 0 0 8px;
-  font-size: 13px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-}
-
-.group__name {
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.group__count {
-  flex-shrink: 0;
+.muted {
   color: var(--muted);
-  font-weight: 400;
-}
-
-/* Fixed columns never shrink; the flexible ones get `minmax(0, …)` so long
-   text truncates instead of pushing the fixed columns off-screen. */
-.row {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) 12px minmax(0, 2fr) 13rem 8rem;
-  align-items: center;
-  gap: 12px;
-  min-height: 56px;
-  border-bottom: 1px solid var(--line);
-}
-
-.row > * {
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.row__name {
-  display: flex;
-  flex-direction: column;
-}
-
-.row__name strong,
-.row__name small {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.row__name small,
-.row__cell {
-  color: var(--muted);
-}
-
-.row__cell--last {
-  text-align: right;
 }
 
 .row__status--error {
@@ -394,13 +332,6 @@ body {
   .skeleton { animation: none; }
 }
 
-.row__dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--loading);
-}
-
 .tone-ok { background: var(--ok); }
 .tone-minor { background: var(--minor); }
 .tone-major { background: var(--major); }
@@ -408,109 +339,396 @@ body {
 .tone-error { background: var(--critical); }
 .tone-maintenance { background: var(--maintenance); }
 
-/* Milestone 3 */
+/* Dashboard */
 
-a {
-  color: inherit;
+.dashboard {
+  display: flex;
+  flex-direction: column;
+  gap: 36px;
 }
 
-.app__header h1 a {
-  text-decoration: none;
+.hero {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 40px;
+  flex-wrap: wrap;
 }
 
-.muted {
-  color: var(--muted);
+.hero__text {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
 }
 
-.row__name a {
+.hero__title {
+  margin: 0;
+  font-size: clamp(44px, 6vw, 68px);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1.03;
+}
+
+.hero__them {
+  color: var(--faint);
+}
+
+/* When nothing answers, "me" takes the highlight and "them" steps back. */
+.hero__me {
+  background: var(--signal);
+}
+
+.hero__answer {
+  max-width: 560px;
+  margin: 0;
+  color: var(--body);
+  font-size: 17px;
+  line-height: 26px;
+}
+
+.scoreboard {
+  display: flex;
+  flex-shrink: 0;
+  margin: 0;
   overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 8px 24px rgb(0 0 0 / 0.06);
+}
+
+.scoreboard__cell {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  gap: 4px;
+  width: 128px;
+  padding: 14px 18px;
+}
+
+.scoreboard__cell + .scoreboard__cell {
+  border-left: 1px solid var(--line);
+}
+
+.scoreboard dd {
+  margin: 0;
+  color: var(--verdict);
+  font-size: 40px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 44px;
+}
+
+.scoreboard dt {
+  font-size: 13px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.scoreboard .verdict-silent dd {
+  color: var(--faint);
+}
+
+.scoreboard__cell--lit {
+  background: var(--signal);
+}
+
+.scoreboard .scoreboard__cell--lit dd {
+  color: var(--ink);
+}
+
+/* A raised card: Exhibit A, the board and the detail page's sections. */
+.card {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: #ffffff;
+  box-shadow: var(--raised);
+  overflow: hidden;
+}
+
+.card__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 22px;
+  border-bottom: 1px solid var(--line);
+}
+
+.card__header--flush {
+  padding: 0;
+  border: 0;
+}
+
+.card h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 24px;
+}
+
+.card__title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.card__title h2 {
+  overflow: hidden;
+  white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+.tag {
+  flex-shrink: 0;
+  padding: 3px 18px;
+  border-radius: 4px;
+  background: var(--signal);
+  font-size: 12px;
   font-weight: 600;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.link-arrow {
+  flex-shrink: 0;
+  font-weight: 600;
+  text-decoration-thickness: 1px;
+  text-underline-position: from-font;
+}
+
+.exhibit {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 22px 26px 24px;
+}
+
+.testimony {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 20px;
+}
+
+.testimony__side {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+}
+
+.testimony__label {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* A speech bubble, its tail at the top left. */
+.bubble {
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: 4px 14px 14px;
+  background: var(--paper);
+  font-size: 16px;
+  line-height: 24px;
+  overflow-wrap: anywhere;
+}
+
+.bubble--signal {
+  background: var(--signal);
+}
+
+.segmented {
+  display: flex;
+  gap: 6px;
+}
+
+.segmented button {
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 16px;
+  padding: 5px 10px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: var(--muted);
+  background: transparent;
+  cursor: pointer;
+}
+
+.segmented button[aria-pressed="true"] {
+  border-color: var(--line);
+  color: var(--ink);
+  background: var(--paper);
+}
+
+/* The board's columns: fixed widths for the numbers and the bars, so they
+   line up row to row; the claim takes what is left and truncates. */
+.board__row {
+  display: grid;
+  grid-template-columns: 190px minmax(0, 1fr) 196px 70px 64px 110px;
+  align-items: center;
+  gap: 20px;
+  min-height: 62px;
+  padding: 0 22px;
+  border-bottom: 1px solid var(--line);
+}
+
+.board__row:last-child {
+  border-bottom: 0;
+}
+
+.board__row > * {
+  min-width: 0;
+}
+
+.board__columns {
+  min-height: 0;
+  padding-block: 10px;
+  border-bottom: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+}
+
+.board__columns .board__num {
+  font-size: inherit;
+}
+
+.board__rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.board__provider {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.board__provider a,
+.board__provider strong {
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 18px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   text-decoration: none;
 }
 
-.row__name a:hover {
+.board__provider a:hover {
   text-decoration: underline;
 }
 
-/* Column labels share the row grid, so they sit over their columns. */
-.columns {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) 12px minmax(0, 2fr) 13rem 8rem;
-  gap: 12px;
-  margin-bottom: 12px;
+.board__provider small {
+  overflow: hidden;
   color: var(--muted);
   font-size: 12px;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  line-height: 16px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
-.evidence {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.evidence__uptime {
-  flex-shrink: 0;
-  min-width: 3.5em;
-}
-
-.sparkline {
-  flex-shrink: 0;
-  color: var(--ink);
-  overflow: visible;
-}
-
-.sparkline__failure {
-  stroke: var(--critical);
-  stroke-width: 2;
-}
-
-.row--silent {
-  background: #fff6e5;
-}
-
-.row__cell {
+.board__say {
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
-.row__cell--last {
-  justify-content: flex-end;
+.board__claim,
+.board__group {
+  overflow: hidden;
+  color: var(--soft);
+  font-size: 13px;
+  line-height: 16px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
-.badge {
+.board__num {
+  font-size: 13px;
+  line-height: 16px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.board__empty {
+  margin: 0;
+  padding: 20px 22px;
+  color: var(--muted);
+}
+
+.row--silent {
+  background: #fffbe0;
+}
+
+@media (max-width: 1180px) {
+  .board__row {
+    grid-template-columns: 160px minmax(0, 1fr) 196px 70px;
+  }
+
+  .board__row > :nth-child(n + 5) {
+    display: none;
+  }
+}
+
+.pill {
+  display: inline-flex;
   flex-shrink: 0;
-  padding: 1px 8px;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px 3px 8px;
   border-radius: 999px;
-  font-size: 12px;
+  color: var(--verdict);
+  background: var(--verdict-soft);
+  font-size: 13px;
   font-weight: 600;
+  line-height: 16px;
 }
 
-.badge--silent {
-  color: #8a4b00;
-  background: #ffe2b3;
+.pill .dot {
+  width: 7px;
+  height: 7px;
 }
 
-/* Signal strip */
-
-.strip {
-  margin: 0 0 24px;
-  padding: 12px 16px;
-  border-radius: 8px;
-  min-width: 0;
+.probe-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 24px;
 }
 
-.strip--silent {
-  color: #6b3a00;
-  background: #fff1d6;
-}
-
-.strip--me {
-  color: #ffffff;
+.probe-bars__bar {
+  flex: 0 0 7px;
+  border-radius: 1px;
   background: var(--ink);
+}
+
+.probe-bars__bar--slow {
+  background: var(--minor);
+}
+
+.probe-bars__bar--failed {
+  height: 100%;
+  background: var(--critical);
+}
+
+.probe-bars__bar--empty {
+  height: 3px;
+  background: var(--line);
 }
 
 /* Detail page */
