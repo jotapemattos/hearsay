@@ -49,3 +49,36 @@ export const summarize = (
     silent: reported !== undefined && observed !== undefined && isSilentOutage(reported, observed)
   }
 }
+
+// The one-word answer for a provider, the way the sidebar and the scoreboard
+// count it. A silent outage outranks whatever the page claims.
+export type Verdict = "silent" | "operational" | "degraded" | "outage" | "maintenance" | "unreachable" | "loading"
+
+export const verdictOf = (summary: ProviderSummary): Verdict => {
+  if (summary.silent) return "silent"
+  switch (summary.claim.tone) {
+    case "ok":
+      return "operational"
+    case "minor":
+      return "degraded"
+    case "major":
+    case "critical":
+      return "outage"
+    case "maintenance":
+      return "maintenance"
+    case "error":
+      return "unreachable"
+    case "loading":
+      return "loading"
+  }
+}
+
+export const verdictLabels = {
+  silent: "silent outage",
+  operational: "operational",
+  degraded: "degraded",
+  outage: "outage",
+  maintenance: "maintenance",
+  unreachable: "unreachable",
+  loading: "checking…"
+} satisfies Record<Verdict, string>

@@ -48,3 +48,11 @@ export const isSilentOutage = (reported: ReportedTimeline, observed: ObservedSta
 export const looksLikeItsMe = (reports: ReadonlyArray<ReportSample | undefined>): boolean =>
   reports.length > 0 &&
   reports.every((report) => report?._tag === "ReportFailed" && report.error._tag === "NetworkError")
+
+// The median latency of the successful probes, the "p50" beside each row.
+export const medianLatency = (observed: ObservedStatus): number | undefined => {
+  const sorted = latencies(observed).filter((latency) => latency !== undefined).toSorted((a, b) => a - b)
+  if (sorted.length === 0) return undefined
+  const middle = Math.floor(sorted.length / 2)
+  return sorted.length % 2 === 1 ? sorted[middle] : (sorted[middle - 1]! + sorted[middle]!) / 2
+}
