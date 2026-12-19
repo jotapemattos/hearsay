@@ -56,3 +56,6 @@ export const medianLatency = (observed: ObservedStatus): number | undefined => {
   const middle = Math.floor(sorted.length / 2)
   return sorted.length % 2 === 1 ? sorted[middle] : (sorted[middle - 1]! + sorted[middle]!) / 2
 }
+
+// A probe that answers, but slower than this, counts as slow.
+export const slowLatencyMillis = 1000
