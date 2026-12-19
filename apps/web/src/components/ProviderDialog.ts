@@ -11,6 +11,7 @@ import {
 import { Effect, Option, Schema } from "effect"
 import { Command, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
+import { PlusIcon } from "./Logo.ts"
 import { Button, Dialog, DialogDismissReason, Field, Form, Input } from "effect/ui/kit"
 
 export const ProviderDialogMessage = UiSchema.TaggedEnum({
@@ -148,7 +149,7 @@ export const ProviderDialog = Html.component({
       view: (dialog) =>
         h.div.class("dialog-anchor").children(
           dialog.trigger(h.button.class(editing ? "button button--quiet" : "button")).children(
-            editing ? "Edit" : "Add provider"
+            editing ? "Edit" : [PlusIcon(h), "Add provider"]
           ),
           dialog.portal(h.div)?.children(
             dialog.backdrop(h.div.class("backdrop")),

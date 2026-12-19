@@ -145,7 +145,6 @@ export const DashboardPage = Html.component({
             model.problem !== null && h.p.class("form__problem").attr("role", "alert").children(model.problem)
           )
           : h.div(
-            h.div.class("toolbar").children(addProvider),
             SignalStrip(h, { itsMe: looksLikeItsMe(reports), silent }),
             h.div.class("columns").attr("aria-hidden", "true").children(
               h.span("Provider"),

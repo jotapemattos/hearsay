@@ -1,35 +1,63 @@
-import { SaveProvider } from "#components/ProviderDialog"
+import { LogoMark } from "#components/Logo"
+import { ProviderDialog, SaveProvider } from "#components/ProviderDialog"
 import { RemoveProvider } from "#components/RemoveProviderDialog"
+import { Sidebar } from "#components/Sidebar"
 import { Dataset } from "@hearsay/core/datasets/Dataset"
+import { ListProviders } from "@hearsay/core/queries/ListProviders"
 import { workspaceLayer } from "@hearsay/core/workspace"
-import { Layer, Schema } from "effect"
+import { Array, Layer, Schema } from "effect"
+import { AsyncResult } from "effect/reactivity"
 import { Component } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { AddDefaultProviders, DashboardPage } from "./pages/DashboardPage.ts"
 import { ProviderPage } from "./pages/providers/ProviderPage.ts"
 import { AppRoute } from "./routes.ts"
 
-// Everything below one dataset: the routed pages and the services they share.
-// `App` keys it by dataset, so a new dataset starts a fresh workspace.
+// Everything below one dataset: the shell, the routed pages and the services
+// they share. `App` keys it by dataset, so a new dataset starts a fresh
+// workspace.
 const WorkspaceNoDeps = Html.component({
   name: "Workspace",
   props: Schema.Struct({ dataset: Dataset, route: AppRoute }),
   model: Schema.Null,
-  message: Schema.Never
+  message: Schema.Never,
+  queries: { providers: { query: ListProviders, args: () => ({}) } }
 }).make({
   init: () => null,
   update: ($) => $.model,
-  view: (h) =>
-    // Pages are keyed by path, so a new path mounts a fresh page.
-    AppRoute.match(h.props.route, {
-      Index: (route) => DashboardPage(h, { key: AppRoute.printPath(route) }),
-      Provider: (route) => ProviderPage(h, { key: AppRoute.printPath(route), props: { id: route.params.id } }),
-      NotFound: () =>
-        h.section.class("empty").children(
-          h.h2("Page not found"),
-          h.a.attr("href", AppRoute.Index.href()).children("Back to all providers")
+  view: (h) => {
+    const providers = AsyncResult.isSuccess(h.queries.providers) ? h.queries.providers.value : []
+    const current = h.props.route._tag === "Provider" ? h.props.route.params.id : null
+    return h.div.class("shell").children(
+      h.header.class("topbar").children(
+        h.a.class("logo").attr("href", AppRoute.Index.href()).children(LogoMark(h), "hearsay"),
+        h.div.class("topbar__actions").children(
+          // The list refetches by itself once saved: `SaveProvider`
+          // invalidates it.
+          ProviderDialog(h, {
+            key: "add-provider",
+            props: { provider: null, groups: Array.dedupe(providers.map((provider) => provider.group)) },
+            onEmit: { Saved: () => undefined }
+          })
         )
-    })
+      ),
+      h.div.class("shell__body").children(
+        Sidebar(h, { props: { current } }),
+        h.main.class("page").children(
+          // Pages are keyed by path, so a new path mounts a fresh page.
+          AppRoute.match(h.props.route, {
+            Index: (route) => DashboardPage(h, { key: AppRoute.printPath(route) }),
+            Provider: (route) => ProviderPage(h, { key: AppRoute.printPath(route), props: { id: route.params.id } }),
+            NotFound: () =>
+              h.section.class("empty").children(
+                h.h2("Page not found"),
+                h.a.attr("href", AppRoute.Index.href()).children("Back to all providers")
+              )
+          })
+        )
+      )
+    )
+  }
 })
 
 // Built once per workspace, from props at mount: the shared services and

@@ -34,22 +34,18 @@ export const App = Html.component({
   ],
   head: () => [Head.titleTemplate((title) => `${title} · hearsay`), HtmlHead.lang("en")],
   view: (h, model) =>
-    h.main.class("app").children(
-      h.header.class("app__header").children(
-        h.h1(h.a.attr("href", AppRoute.Index.href()).children("hearsay")),
-        h.p("Is it me, or is it them?"),
-        // Dev builds only: Vite replaces `import.meta.env.DEV` with `false`
-        // in production, so the toggle is removed from the bundle.
-        import.meta.env.DEV &&
-          h.div.class("dev-toggle").attrs({ role: "group", "aria-label": "Dataset" }).children(
-            datasets.map(({ dataset, label }) =>
-              h.button.key(dataset)
-                .attr("aria-pressed", dataset === model.dataset ? "true" : "false")
-                .on("click", AppMessage.PickedDataset({ dataset }))
-                .children(label)
-            )
-          )
-      ),
-      Workspace(h, { key: model.dataset, props: { dataset: model.dataset, route: model.route } })
+    h.div.class("app").children(
+    Workspace(h, { key: model.dataset, props: { dataset: model.dataset, route: model.route } }),
+    // Dev builds only: Vite replaces `import.meta.env.DEV` with `false` in
+    // production, so the toggle is removed from the bundle.
+    import.meta.env.DEV &&
+      h.div.class("dev-toggle").attrs({ role: "group", "aria-label": "Dataset" }).children(
+        datasets.map(({ dataset, label }) =>
+          h.button.key(dataset)
+            .attr("aria-pressed", dataset === model.dataset ? "true" : "false")
+            .on("click", AppMessage.PickedDataset({ dataset }))
+            .children(label)
+        )
+      )
     )
 })

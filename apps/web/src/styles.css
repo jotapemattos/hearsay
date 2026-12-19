@@ -1,20 +1,35 @@
-/* Temporary styling for milestone 1. It will be replaced to match the Paper
-   prototypes; the robustness rules below carry over. */
+/* Values come from the Paper file "hearsay", page "v2 — Gossip column". */
 
 :root {
-  --ink: #111111;
-  --muted: #5f5f5f;
-  --line: #e6e6e6;
-  --ok: #1f9d55;
-  --minor: #d4a017;
-  --major: #e8590c;
+  --ink: #0e0e0e;
+  --text: #000000;
+  --body: #3a3a3a;
+  --soft: #444444;
+  --muted: #6b6b6b;
+  --faint: #8a8a8a;
+  --line: #e3e3e0;
+  --paper: #f3f3f1;
+  --signal: #ffd400;
+  --ok: #1e7a46;
+  --ok-soft: #e8f3ec;
+  --minor: #d9730d;
+  --minor-soft: #fcebdd;
+  --major: #d9730d;
   --critical: #d92d20;
+  --critical-soft: #fdecea;
   --maintenance: #2f6fdf;
   --loading: #c8c8c8;
 
-  color: var(--ink);
+  --sans: "Inter", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, monospace;
+  --raised: 0 1px 2px rgb(0 0 0 / 0.04), 0 12px 32px rgb(0 0 0 / 0.06);
+
+  color: var(--text);
   background: #ffffff;
-  font: 15px/1.4 system-ui, sans-serif;
+  font: 14px/1.4 var(--sans);
+  font-synthesis: none;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   /* Every changing number keeps its width, so values don't jiggle. */
   font-variant-numeric: tabular-nums;
 }
@@ -23,21 +38,199 @@ body {
   margin: 0;
 }
 
-.app {
-  max-width: 960px;
-  margin: 0 auto;
-  padding: 48px 24px;
+.mono {
+  font-family: var(--mono);
 }
 
-.app__header h1 {
+/* Shell: a top bar over a sidebar and the page. */
+
+.shell {
+  display: grid;
+  grid-template-rows: 68px 1fr;
+  min-height: 100vh;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding-inline: 32px;
+  border-bottom: 1px solid var(--line);
+}
+
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink);
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 28px;
+  text-decoration: none;
+}
+
+.topbar__actions {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.shell__body {
+  display: grid;
+  grid-template-columns: 264px minmax(0, 1fr);
+  min-height: 0;
+}
+
+.page {
+  min-width: 0;
+  padding: 44px 56px 56px;
+}
+
+@media (max-width: 900px) {
+  .shell__body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sidebar {
+    display: none;
+  }
+
+  .page {
+    padding: 32px 20px;
+  }
+}
+
+/* Sidebar */
+
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: 24px 16px;
+  border-right: 1px solid var(--line);
+  background: var(--paper);
+}
+
+.sidebar__section {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   margin: 0;
-  font-size: 32px;
-  letter-spacing: -0.02em;
+  padding: 0;
+  list-style: none;
 }
 
-.app__header p {
-  margin: 4px 0 32px;
+.sidebar__title {
+  margin: 0;
+  padding: 0 0 6px 10px;
   color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+}
+
+.sidebar__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: 6px;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.sidebar__item:hover {
+  background: rgb(0 0 0 / 0.04);
+}
+
+.sidebar__item[aria-current="page"],
+.sidebar__item--silent {
+  background: var(--signal);
+}
+
+.sidebar__text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.sidebar__name,
+.sidebar__status {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.sidebar__name {
+  font-weight: 600;
+  line-height: 18px;
+}
+
+.sidebar__status {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.sidebar__item--silent .sidebar__status,
+.sidebar__item[aria-current="page"] .sidebar__status {
+  color: var(--ink);
+}
+
+/* A status dot. The verdict colours are shared by the sidebar, the
+   scoreboard and the pills in the table. */
+.dot {
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--loading);
+}
+
+.verdict-operational { --verdict: var(--ok); --verdict-soft: var(--ok-soft); }
+.verdict-degraded { --verdict: var(--minor); --verdict-soft: var(--minor-soft); }
+.verdict-outage,
+.verdict-unreachable { --verdict: var(--critical); --verdict-soft: var(--critical-soft); }
+.verdict-maintenance { --verdict: var(--maintenance); --verdict-soft: #e7effc; }
+.verdict-silent { --verdict: var(--ink); --verdict-soft: var(--signal); }
+.verdict-loading { --verdict: var(--loading); --verdict-soft: var(--paper); }
+
+.dot[class*="verdict-"] {
+  background: var(--verdict);
+}
+
+/* Dev-only dataset switch, out of the way in a corner. */
+.dev-toggle {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 1;
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #ffffff;
+  box-shadow: var(--raised);
+}
+
+.dev-toggle button {
+  font: inherit;
+  font-size: 12px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.dev-toggle button[aria-pressed="true"] {
+  background: var(--ink);
+  color: #ffffff;
 }
 
 /* Empty state */
@@ -59,45 +252,29 @@ body {
 }
 
 .button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font: inherit;
   font-weight: 600;
-  padding: 10px 18px;
+  line-height: 18px;
+  padding: 9px 16px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 999px;
   color: #ffffff;
   background: var(--ink);
   cursor: pointer;
+  white-space: nowrap;
+}
+
+.button:focus-visible {
+  outline: 2px solid var(--signal);
+  outline-offset: 2px;
 }
 
 .button:disabled {
   opacity: 0.6;
   cursor: default;
-}
-
-/* Dev toggle */
-
-.dev-toggle {
-  display: inline-flex;
-  gap: 4px;
-  margin: -16px 0 32px;
-  padding: 4px;
-  border: 1px dashed var(--line);
-  border-radius: 8px;
-}
-
-.dev-toggle button {
-  font: inherit;
-  font-size: 13px;
-  padding: 4px 10px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  cursor: pointer;
-}
-
-.dev-toggle button[aria-pressed="true"] {
-  background: var(--ink);
-  color: #ffffff;
 }
 
 .rows {
