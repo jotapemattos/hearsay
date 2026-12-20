@@ -1,12 +1,13 @@
 import type { FetchError } from "#domain/FetchError"
 import { ObservedStatus, type ProbeResult } from "#domain/Observation"
-import { DateTime, Effect, Schedule, Schema, Stream } from "effect"
+import { DateTime, Duration, Effect, Schedule, Schema, Stream } from "effect"
 import { Query } from "effect/ui"
 import { Prober } from "../probes/services/Prober.ts"
 import { Timelines } from "../timelines/services/Timelines.ts"
 
 // How often a provider is probed while someone watches it.
-export const probeEvery = Schedule.spaced("30 seconds")
+export const probeInterval = Duration.seconds(30)
+export const probeEvery = Schedule.spaced(probeInterval)
 
 export const toProbeResult = (probe: Effect.Effect<number, FetchError>): Effect.Effect<ProbeResult> =>
   Effect.gen(function*() {

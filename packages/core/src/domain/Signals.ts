@@ -59,3 +59,17 @@ export const medianLatency = (observed: ObservedStatus): number | undefined => {
 
 // A probe that answers, but slower than this, counts as slow.
 export const slowLatencyMillis = 1000
+
+// What the status page was claiming when each probe ran: its latest read at
+// or before that moment. Lining the claims up with the probes lets both
+// timelines share one clock, though the page is read less often than the
+// service is probed. Both start together, and the first probe usually lands
+// a moment before the first read, so probes before it take the first read;
+// with no read yet, a probe has no claim.
+export const claimsAtProbes = (
+  reported: ReportedTimeline,
+  observed: ObservedStatus
+): ReadonlyArray<ReportSample | undefined> =>
+  observed.probes.map((probe) =>
+    reported.samples.findLast((sample) => !DateTime.isGreaterThan(sample.at, probe.at)) ?? reported.samples[0]
+  )

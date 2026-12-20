@@ -1,6 +1,6 @@
 import type { ComponentStatus, Indicator } from "#domain/ReportedStatus"
 import type { FetchError } from "#domain/FetchError"
-import { DateTime, Match } from "effect"
+import { DateTime, Duration, Match } from "effect"
 
 // Pure display helpers shared by every view. Views call them with values
 // from the Model or query results, so they stay pure themselves.
@@ -44,11 +44,16 @@ export const latencyLabel = (millis: number | undefined): string =>
     ? `${integer.format(Math.round(millis))} ms`
     : `${new Intl.NumberFormat("en", { maximumFractionDigits: 1 }).format(millis / 1000)} s`
 
-const clockTime = new Intl.DateTimeFormat("en", { timeStyle: "medium" })
+const clockTime = new Intl.DateTimeFormat("en", {
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+  hourCycle: "h23"
+})
 const calendarDate = new Intl.DateTimeFormat("en", { dateStyle: "medium" })
 const relative = new Intl.RelativeTimeFormat("en", { numeric: "auto" })
 
-// The time of day of a sample, for logs.
+// The time of day of a sample, for logs: "18:41:30".
 export const timeLabel = (at: DateTime.Utc): string => clockTime.format(DateTime.toDate(at))
 
 // "5 minutes ago" up to a week before `now`, then the date. `now` is passed
@@ -77,3 +82,9 @@ export const fetchErrorLabel = (error: FetchError, subject: "status page" | "pro
     NetworkError: () => subject === "status page" ? "Couldn't reach the status page" : "Couldn't reach it",
     DecodeError: () => subject === "status page" ? "Status page sent something unexpected" : "Unexpected response"
   })
+
+// A polling interval in its largest whole unit: "30s", "1m", "2h".
+export const intervalLabel = (interval: Duration.Duration): string => {
+  const seconds = Duration.toSeconds(interval)
+  return seconds % 3600 === 0 ? `${seconds / 3600}h` : seconds % 60 === 0 ? `${seconds / 60}m` : `${seconds}s`
+}

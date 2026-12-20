@@ -8,10 +8,12 @@ import {
   type UnreadableStatusPage,
   WebUrl
 } from "#domain/Provider"
-import { Effect, Match, Option, Schema } from "effect"
+import { Cause, Effect, Match, Option, Schema } from "effect"
+import { AsyncResult } from "effect/reactivity"
 import { Validation } from "effect/ui"
 import { ProviderStore } from "./services/ProviderStore.ts"
-import { StatusSource } from "../status/services/StatusSource.ts"
+import { count } from "../format.ts"
+import { type InspectedPage, StatusSource } from "../status/services/StatusSource.ts"
 
 // The add and edit form, shared by every host: its rules, its labels, and
 // what saving a draft does. Each host draws the fields its own way.
@@ -57,23 +59,46 @@ export const valuesOf = (provider: Provider | null, group: string) => ({
   probeUrl: provider?.probeUrl ?? ""
 }) satisfies Record<FieldName, string>
 
-const platforms = `${kindNames.statuspage} (incident.io and OpenStatus too), ${kindNames.betterstack}, ` +
-  `${kindNames.instatus}, ${kindNames.cachet} and ${kindNames.statuspal}`
+// Where the status pages hearsay reads are hosted, by the names people know
+// them by: incident.io and OpenStatus pages answer as Statuspage does.
+const platforms = [
+  kindNames.statuspage,
+  "incident.io",
+  "OpenStatus",
+  kindNames.betterstack,
+  kindNames.instatus,
+  kindNames.cachet,
+  kindNames.statuspal
+]
+const everyPlatform = new Intl.ListFormat("en", { type: "conjunction" }).format(platforms)
+const anyPlatform = new Intl.ListFormat("en", { type: "disjunction" }).format(platforms)
 
 export const fieldLabels = {
-  name: { label: "Name", hint: null, placeholder: "GitHub" },
-  group: { label: "Group", hint: null, placeholder: "work" },
+  name: { label: "Name", hint: null, placeholder: "GitHub", optional: false },
+  group: { label: "Group", hint: null, placeholder: "work", optional: false },
   statusUrl: {
     label: "Status page",
-    hint: `Its platform is detected: ${platforms}.`,
-    placeholder: "https://www.githubstatus.com"
+    hint: `Works with status pages hosted on ${everyPlatform}.`,
+    placeholder: "https://www.githubstatus.com",
+    optional: false
   },
   probeUrl: {
-    label: "Probe address (optional)",
+    label: "Probe URL",
     hint: "Something of theirs we can reach ourselves, such as their API.",
-    placeholder: "https://api.github.com"
+    placeholder: "https://api.github.com",
+    optional: true
   }
-} satisfies Record<FieldName, { readonly label: string; readonly hint: string | null; readonly placeholder: string }>
+} satisfies Record<
+  FieldName,
+  { readonly label: string; readonly hint: string | null; readonly placeholder: string; readonly optional: boolean }
+>
+
+// What checking a status page found, before saving: "Decoded · 9
+// components". What it says now comes from its description.
+export const decodedLabel = (inspected: InspectedPage): string =>
+  inspected.status.components.length === 0
+    ? "Decoded"
+    : `Decoded · ${count(inspected.status.components.length, "component")}`
 
 // Adds a provider, or replaces the one with `id`. A new provider's id is
 // made from its name here, against the ids already stored. The status page
@@ -95,11 +120,29 @@ export const makeSaveDraft = Effect.gen(function*() {
   })
 })
 
-// Why the status page field was refused, shown under it. The field's hint
-// already names the platforms hearsay reads.
+// What checking the status page says about its field, for `validate`: no
+// errors once it's read, its refusal otherwise. Loading leaves the field
+// `Validating`.
+export const statusUrlChecks = (
+  result: AsyncResult.AsyncResult<InspectedPage, UnreadableStatusPage | BlockedStatusPage | UnreachableStatusPage>
+): AsyncResult.AsyncResult<ReadonlyArray<string>> =>
+  AsyncResult.match(result, {
+    onInitial: ({ waiting }) => AsyncResult.initial(waiting),
+    onSuccess: ({ waiting }) => AsyncResult.success([], { waiting }),
+    onFailure: ({ cause, waiting }) =>
+      AsyncResult.success(
+        Cause.findErrorOption(cause).pipe(
+          Option.match({ onNone: () => ["Couldn't check this page."], onSome: (error) => [statusUrlProblem(error)] })
+        ),
+        { waiting }
+      )
+  })
+
+// Why the status page field was refused, shown under it in place of the
+// hint, so each reason says what to do on its own.
 export const statusUrlProblem = (error: UnreadableStatusPage | BlockedStatusPage | UnreachableStatusPage): string =>
   Match.valueTags(error, {
-    UnreadableStatusPage: () => "hearsay can't read this page: it isn't on any of those platforms.",
+    UnreadableStatusPage: () => `hearsay can't read this page. It only reads status pages hosted on ${anyPlatform}.`,
     BlockedStatusPage: () =>
       "This page answers, but won't let hearsay read it. If it moves you to another address, add that one.",
     UnreachableStatusPage: () => "Couldn't reach this page to check it. Try again once you're online."
@@ -124,3 +167,11 @@ export const platformRequestUrl = (statusUrl: string): string => {
 // page is fixed by being online.
 export const platformRequest = (error: UnreadableStatusPage | BlockedStatusPage | UnreachableStatusPage): string | null =>
   error._tag === "UnreachableStatusPage" ? null : platformRequestUrl(error.url)
+
+// The request offered when checking a page before saving refused it.
+export const checkedPlatformRequest = (
+  result: AsyncResult.AsyncResult<InspectedPage, UnreadableStatusPage | BlockedStatusPage | UnreachableStatusPage>
+): string | null =>
+  AsyncResult.isFailure(result)
+    ? Option.getOrNull(Option.map(Cause.findErrorOption(result.cause), platformRequest))
+    : null

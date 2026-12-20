@@ -2,30 +2,41 @@ import type { ObservedStatus } from "@hearsay/core/domain/Observation"
 import type { Provider } from "@hearsay/core/domain/Provider"
 import type { ReportedStatus } from "@hearsay/core/domain/ReportedStatus"
 import { host } from "@hearsay/core/format"
-import { outageSince, shortTimeLabel, theySay, weSee } from "@hearsay/core/testimony"
+import { type Evidence, outageSince, shortTimeLabel, theySay, weSee } from "@hearsay/core/testimony"
 import type { Html } from "effect/ui/html"
 import { AppRoute } from "../routes.ts"
 
 // The claim and the evidence side by side, as two speech bubbles: what the
-// status page says, and what our probes saw.
-export const Testimony = <M>(h: Html.H<M>, provider: Provider, status: ReportedStatus, observed: ObservedStatus) => {
-  const seen = weSee(observed)
+// status page says, and what our probes saw. The evidence turns yellow when
+// it contradicts the claim.
+export const Testimony = <M>(h: Html.H<M>, testimony: {
+  readonly provider: Provider
+  readonly claim: string
+  // Undefined without a probe URL or before the first probe.
+  readonly evidence: Evidence | undefined
+  readonly alarm: boolean
+}) => {
+  const { claim, evidence, provider } = testimony
   return h.div.class("testimony").children(
     h.figure.class("testimony__side").children(
       h.figcaption.class("testimony__label").children(`What they say · ${host(provider.statusUrl)}`),
-      h.blockquote.class("bubble").children(`“${theySay(status)}”`)
+      h.blockquote.class("bubble").children(`“${claim}”`)
     ),
     h.figure.class("testimony__side").children(
       h.figcaption.class("testimony__label").children(
-        `What we see · ${provider.probeUrl === undefined ? "" : probeLabel(provider.probeUrl)}`
+        provider.probeUrl === undefined ? "What we see" : `What we see · ${probeLabel(provider.probeUrl)}`
       ),
-      h.p.class("bubble", "bubble--signal").children(h.strong(seen.lead), seen.detail === "" ? "" : ` ${seen.detail}`)
+      h.p.class("bubble", testimony.alarm && "bubble--signal").children(
+        evidence === undefined
+          ? provider.probeUrl === undefined ? "Nothing: this provider has no probe URL." : "No probes yet."
+          : [h.strong(evidence.lead), evidence.detail === "" ? "" : ` ${evidence.detail}`]
+      )
     )
   )
 }
 
 // A probe URL without its scheme: "my-app.vercel.app/api/health".
-const probeLabel = (url: string): string => {
+export const probeLabel = (url: string): string => {
   const parsed = URL.parse(url)
   return parsed === null ? url : `${parsed.host}${parsed.pathname === "/" ? "" : parsed.pathname}`
 }
@@ -43,6 +54,6 @@ export const Exhibit = <M>(h: Html.H<M>, provider: Provider, status: ReportedSta
         .attr("aria-label", `Open ${provider.name}'s case`)
         .children("Open case →")
     ),
-    Testimony(h, provider, status, observed)
+    Testimony(h, { provider, claim: theySay(status), evidence: weSee(observed), alarm: true })
   )
 }

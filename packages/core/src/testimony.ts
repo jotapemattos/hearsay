@@ -2,8 +2,8 @@ import type { FetchError } from "#domain/FetchError"
 import type { ObservedStatus } from "#domain/Observation"
 import type { ReportedStatus } from "#domain/ReportedStatus"
 import { DateTime } from "effect"
-import { count, isAffected, latencyLabel } from "./format.ts"
-import { medianLatency, silentOutage } from "#domain/Signals"
+import { count, integerOrMissing, isAffected, latencyLabel } from "./format.ts"
+import { medianLatency, silentOutage, slowLatencyMillis } from "#domain/Signals"
 import { type ProviderSummary, type Verdict, verdictOf } from "./summary.ts"
 
 // The dashboard's words: the claim and the evidence set side by side, and
@@ -21,7 +21,7 @@ export const shortTimeLabel = (at: DateTime.Utc): string => shortTime.format(Dat
 export const theySay = (status: ReportedStatus): string => {
   const healthy = status.components.filter((component) => !isAffected(component.status)).length
   const details = [
-    status.components.length > 0 && `${healthy} of ${status.components.length} components healthy`,
+    status.components.length > 0 && `${integerOrMissing(healthy)} of ${integerOrMissing(status.components.length)} components healthy`,
     status.incidents.length === 0 ? "no active incidents" : count(status.incidents.length, "active incident")
   ].filter((detail) => detail !== false).join(", ")
   return `${status.description.replace(/\.$/, "")}. ${details.charAt(0).toUpperCase()}${details.slice(1)}.`
@@ -42,12 +42,19 @@ export const weSee = (observed: ObservedStatus): Evidence => {
   for (const name of failures) tally.set(name, (tally.get(name) ?? 0) + 1)
   const kinds = [...tally].toSorted(([, a], [, b]) => b - a).map(([name, n]) => `${name} ×${n}`)
   const median = medianLatency(observed)
+  const slow = observed.probes.filter((probe) => probe._tag === "ProbeOk" && probe.latencyMillis > slowLatencyMillis)
+    .length
   const detail = [
     kinds.length > 0 ? `${kinds.join(", ")}.` : "",
+    slow > 0 ? `${integerOrMissing(slow)} slower than ${latencyLabel(slowLatencyMillis)}.` : "",
     median === undefined ? "" : `p50 ${latencyLabel(median)}.`
   ].filter((part) => part !== "").join(" ")
   return {
-    lead: `${failures.length} of the last ${observed.probes.length} checks failed.`,
+    lead: failures.length > 0
+      ? `${failures.length} of the last ${count(observed.probes.length, "check")} failed.`
+      : observed.probes.length === 1
+      ? "The one check so far passed."
+      : `All ${observed.probes.length} recent checks passed.`,
     detail
   }
 }

@@ -1,16 +1,22 @@
-import { Provider, ProviderDraft, ProvidersTag } from "@hearsay/core/domain/Provider"
+import { kindNames, Provider, ProviderDraft, ProvidersTag } from "@hearsay/core/domain/Provider"
+import { InspectStatusPage } from "@hearsay/core/queries/InspectStatusPage"
 import {
+  decodedLabel,
   draftOf,
   FieldName,
   fieldLabels,
+  checkedPlatformRequest,
   ProviderForm,
   makeSaveDraft,
   platformRequest,
+  statusUrlChecks,
   statusUrlProblem,
   valuesOf
 } from "@hearsay/core/providers/ProviderForm"
 import { Effect, Option, Schema } from "effect"
-import { Command, UiSchema } from "effect/ui"
+import { AsyncResult } from "effect/reactivity"
+import { count } from "@hearsay/core/format"
+import { Command, UiSchema, type View } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { PlusIcon } from "./Logo.ts"
 import { Button, Dialog, DialogDismissReason, Field, Form, Input } from "effect/ui/kit"
@@ -59,6 +65,13 @@ export class SaveProvider extends Command.Service<SaveProvider>()(
   )
 }
 
+// The status page to check before saving: an address that passes its own
+// rules, other than an edit's saved one, which is known to work.
+const pageToCheck = (provider: Provider | null, form: typeof ProviderForm.State.Type) => {
+  const statusUrl = form.values.statusUrl.trim()
+  return ProviderForm.passes(form, "statusUrl") && statusUrl !== provider?.statusUrl ? { statusUrl } : undefined
+}
+
 // The add and edit dialog, with its own trigger. `provider` null adds one.
 // The dialog owns the draft while it's open: the parent only hears `Saved`.
 export const ProviderDialog = Html.component({
@@ -76,7 +89,16 @@ export const ProviderDialog = Html.component({
     request: Schema.NullOr(Schema.String)
   }),
   message: ProviderDialogMessage,
-  events: ProviderDialogEvents
+  events: ProviderDialogEvents,
+  queries: {
+    // Reads the status page once typing pauses, so the dialog can say what
+    // it found before anything is saved. Saving reads it again.
+    inspected: {
+      query: InspectStatusPage,
+      debounce: "600 millis",
+      args: ({ model, props }) => model.open ? pageToCheck(props.provider, model.form) : undefined
+    }
+  }
 }).make({
   init: ($) => ({
     open: false,
@@ -117,41 +139,82 @@ export const ProviderDialog = Html.component({
       $.evolve({ form: ProviderForm.reject($.model.form, { statusUrl: [message] }), request })
   },
   view: (h, model) => {
-    const { fields } = ProviderForm.validate(model.form)
+    const checking = pageToCheck(h.props.provider, model.form) !== undefined
+    const inspected = h.queries.inspected
+    const { fields } = ProviderForm.validate(model.form, checking ? { statusUrl: statusUrlChecks(inspected) } : {})
     const saving = h.isRunning(SaveProvider)
     const editing = h.props.provider !== null
+    const { groups } = h.props
+    const invalid = FieldName.literals.filter((name) => fields[name]._tag === "Invalid").length
+    // What checking found, for the address in the field.
+    const decoded = checking && AsyncResult.isSuccess(inspected) ? inspected.value : null
+    // The platform request offered under a refused page, whether the check
+    // before saving refused it or the save did.
+    const request = model.request ?? (checking ? checkedPlatformRequest(inspected) : null)
+    const newGroup = groups.length === 0 || !groups.includes(model.form.values.group)
 
-    const field = (name: FieldName) => {
-      const { hint, label, placeholder } = fieldLabels[name]
+    const field = (name: FieldName, options: { readonly label?: string; readonly aside?: View.Input<never> } = {}) => {
+      const { hint, label, optional, placeholder } = fieldLabels[name]
       const result = fields[name]
+      const found = name === "statusUrl" && decoded !== null && result._tag === "Valid"
+      const aside = options.aside ?? (optional ? "optional" : null)
       return Field(h, {
         key: name,
         props: { invalid: result._tag === "Invalid", described: hint !== null },
         view: (part) =>
-          part.root(h.div.class("field")).children(
-            part.label(h.label).children(label),
+          part.root(h.div.class("field", found && "field--decoded")).children(
+            h.div.class("field__top").children(
+              part.label(h.label).children(options.label ?? label),
+              aside !== null && h.span.class("field__aside").children(aside)
+            ),
             Input(h, {
               element: part.control(h.input),
               props: { value: result.value, disabled: saving },
               onUpdate: ({ value }) => ProviderDialogMessage.ChangedProviderField({ name, value })
-            }).attrs({
+            }).class(name === "statusUrl" || name === "probeUrl" ? "mono" : undefined).attrs({
               name,
               placeholder,
               autocomplete: "off",
-              list: name === "group" ? h.id("groups") : undefined,
               type: name === "statusUrl" || name === "probeUrl" ? "url" : "text"
             }).on("blur", ProviderDialogMessage.LeftProviderField({ name })),
-            hint !== null && part.description(h.p.class("field__hint"))?.children(hint),
-            result._tag === "Invalid" && part.error(h.p.class("field__error"))?.children(result.errors[0]),
-            name === "statusUrl" && model.request !== null && h.p.class("field__hint field__request").children(
-              "Not on the list? ",
-              h.a.attrs({ href: model.request, target: "_blank", rel: "noopener noreferrer" }).children(
-                "Request this platform ↗"
+            result._tag === "Invalid"
+              ? part.error(h.p.class("field__error"))?.children(result.errors[0])
+              : name === "statusUrl" && result._tag === "Validating"
+              ? h.p.class("field__check", "field__check--pending").attr("role", "status").children("Reading the page…")
+              : found && decoded !== null
+              ? h.p.class("field__check").attr("role", "status").children(
+                CheckIcon(h),
+                h.span(`${decodedLabel(decoded)} · currently `, h.strong(decoded.status.description))
               )
-            )
+              : hint !== null && part.description(h.p.class("field__hint"))?.children(hint),
+            name === "statusUrl" && result._tag === "Invalid" && request !== null &&
+              h.p.class("field__hint field__request").children(
+                "Not on the list? ",
+                h.a.attrs({ href: request, target: "_blank", rel: "noopener noreferrer" }).children(
+                  "Request this platform ↗"
+                )
+              )
           )
       })
     }
+
+    // Groups already in use, as pills, with "New…" for one that isn't.
+    const groupField = groups.length === 0
+      ? field("group")
+      : h.div.class("field").children(
+        h.span.class("field__top").attr("id", h.id("group-label")).children(h.span.class("field__label").children("Group")),
+        h.div.class("choices").attrs({ role: "radiogroup", "aria-labelledby": h.id("group-label") }).children(
+          [...groups.map((group) => ({ key: group, label: group, value: group, on: !newGroup && model.form.values.group === group })),
+            { key: "new", label: "New…", value: "", on: newGroup }].map((choice) =>
+            h.button.key(choice.key).class("choices__choice")
+              .attrs({ type: "button", role: "radio", "aria-checked": choice.on ? "true" : "false", title: choice.label })
+              .disabled(saving)
+              .on("click", ProviderDialogMessage.ChangedProviderField({ name: "group", value: choice.value }))
+              .children(choice.label)
+          )
+        ),
+        newGroup && field("group", { label: "New group name" })
+      )
 
     return Dialog(h, {
       props: { open: model.open },
@@ -168,26 +231,42 @@ export const ProviderDialog = Html.component({
           dialog.portal(h.div)?.children(
             dialog.backdrop(h.div.class("backdrop")),
             dialog.viewport(h.div.class("viewport")).children(
-              dialog.popup(h.div.class("popup")).children(
-                dialog.title(h.h2).children(editing ? `Edit ${h.props.provider?.name ?? ""}` : "Add a provider"),
+              dialog.popup(h.div.class("popup", "popup--form")).children(
+                h.header.class("popup__header").children(
+                  h.div(
+                    dialog.title(h.h2).children(editing ? `Edit ${h.props.provider?.name ?? ""}` : "Add a provider"),
+                    dialog.description(h.p.class("popup__lede")).children(
+                      editing
+                        ? "Change where hearsay looks. A new status page is read before it's saved."
+                        : "Paste a status page. hearsay reads it before you save."
+                    )
+                  ),
+                  dialog.close(h.button.class("popup__close")).attr("aria-label", "Close").children(CloseIcon(h))
+                ),
                 Form(h, {
                   onEmit: { Submitted: () => ProviderDialogMessage.SubmittedProviderForm() },
                   view: (form) =>
                     // `novalidate`: these rules are the only ones, the same
                     // in tests as in the browser.
                     form.root(h.form.attr("novalidate", "")).children(
-                      field("name"),
-                      field("group"),
-                      h.datalist.attr("id", h.id("groups")).children(
-                        h.props.groups.map((group) => h.option.key(group).attr("value", group))
+                      h.div.class("popup__fields").children(
+                        field("name"),
+                        field("statusUrl", {
+                          aside: decoded === null ? undefined : kindNames[decoded.kind]
+                        }),
+                        field("probeUrl"),
+                        groupField
                       ),
-                      field("statusUrl"),
-                      field("probeUrl"),
-                      model.problem !== null && h.p.class("form__problem").attr("role", "alert").children(model.problem),
-                      h.div.class("form__actions").children(
-                        Button(h, { element: dialog.close(h.button.class("button button--quiet")) }).children("Cancel"),
-                        Button(h, { props: { type: "submit", disabled: saving } }).class("button").children(
-                          saving ? "Saving…" : editing ? "Save" : "Add"
+                      h.footer.class("popup__footer").children(
+                        h.p.class("form__problem").attr("role", "alert").children(
+                          model.problem ??
+                            (model.form.submitted && invalid > 0 ? `Fix ${count(invalid, "field")} to save` : "")
+                        ),
+                        h.div.class("form__actions").children(
+                          Button(h, { element: dialog.close(h.button.class("button button--plain")) }).children("Cancel"),
+                          Button(h, { props: { type: "submit", disabled: saving } })
+                            .class("button", model.form.submitted && invalid > 0 && "button--dim")
+                            .children(saving ? "Saving…" : editing ? "Save changes" : "Save & start polling")
                         )
                       )
                     )
@@ -199,3 +278,20 @@ export const ProviderDialog = Html.component({
     })
   }
 })
+
+const CheckIcon = <M>(h: Html.H<M>) =>
+  h.svg.attrs({ width: "14", height: "14", viewBox: "0 0 14 14", "aria-hidden": "true" }).children(
+    h.path.attrs({
+      d: "M2.5 7.5l3 3 6-7",
+      fill: "none",
+      stroke: "currentColor",
+      "stroke-width": "1.8",
+      "stroke-linecap": "round",
+      "stroke-linejoin": "round"
+    })
+  )
+
+const CloseIcon = <M>(h: Html.H<M>) =>
+  h.svg.attrs({ width: "20", height: "20", viewBox: "0 0 20 20", "aria-hidden": "true" }).children(
+    h.path.attrs({ d: "M5 5l10 10M15 5L5 15", stroke: "currentColor", "stroke-width": "1.8", "stroke-linecap": "round" })
+  )

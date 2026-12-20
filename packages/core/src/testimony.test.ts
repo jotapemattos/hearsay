@@ -59,6 +59,18 @@ describe("weSee", () => {
     })
   })
 
+  it("says so when every check passed", () => {
+    assert.strictEqual(weSee({ probes: [ok(0, 100)] }).lead, "The one check so far passed.")
+    assert.strictEqual(weSee({ probes: [ok(0, 100), ok(30, 120)] }).lead, "All 2 recent checks passed.")
+  })
+
+  it("counts the slow ones among those that passed", () => {
+    assert.deepStrictEqual(weSee({ probes: [ok(0, 1500), ok(30, 2500)] }), {
+      lead: "All 2 recent checks passed.",
+      detail: "2 slower than 1,000 ms. p50 2,000 ms."
+    })
+  })
+
   it("dates the outage from its first failure", () => {
     assert.deepStrictEqual(outageSince(observed), at(30))
   })

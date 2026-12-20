@@ -3,7 +3,7 @@ import { DateTime } from "effect"
 import { NetworkError } from "./FetchError.ts"
 import type { ObservedStatus, ProbeResult, ReportedTimeline, ReportSample } from "./Observation.ts"
 import type { ReportedStatus } from "./ReportedStatus.ts"
-import { isSilentOutage, looksLikeItsMe, uptime } from "./Signals.ts"
+import { claimsAtProbes, isSilentOutage, looksLikeItsMe, uptime } from "./Signals.ts"
 
 const at = (seconds: number) => DateTime.makeUnsafe(1_800_000_000_000 + seconds * 1000)
 const network = new NetworkError({ url: "https://x.example", message: "Failed to fetch" })
@@ -63,5 +63,20 @@ describe("looksLikeItsMe", () => {
     assert.isFalse(looksLikeItsMe([unreachable(60), reported(61)]))
     assert.isFalse(looksLikeItsMe([unreachable(60), undefined]))
     assert.isFalse(looksLikeItsMe([]))
+  })
+})
+
+describe("claimsAtProbes", () => {
+  it("pairs each probe with the page's latest read before it", () => {
+    const first = reported(10)
+    const second = unreachable(70)
+    assert.deepStrictEqual(
+      claimsAtProbes(timeline(first, second), probes(ok(0), ok(30), failed(70), ok(90))),
+      [first, first, second, second]
+    )
+  })
+
+  it("has no claim before the page is read", () => {
+    assert.deepStrictEqual(claimsAtProbes(timeline(), probes(ok(0))), [undefined])
   })
 })

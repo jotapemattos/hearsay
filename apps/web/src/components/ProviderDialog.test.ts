@@ -1,10 +1,11 @@
 import { type Provider, ProviderStoreError, UnreadableStatusPage } from "@hearsay/core/domain/Provider"
+import type { ReportedStatus } from "@hearsay/core/domain/ReportedStatus"
 import { assert, describe, it, layer } from "@effect/vitest"
-import { Effect, Layer } from "effect"
+import { DateTime, Effect, Layer } from "effect"
 import { Story } from "effect/ui/testing"
 import { ProviderStore } from "@hearsay/core/providers/services/ProviderStore"
 import { StatusSource } from "@hearsay/core/status/services/StatusSource"
-import { platformRequestUrl, ProviderForm, statusUrlProblem } from "@hearsay/core/providers/ProviderForm"
+import { platformRequestUrl, ProviderForm, statusUrlChecks, statusUrlProblem } from "@hearsay/core/providers/ProviderForm"
 import { ProviderDialog, ProviderDialogEvents, ProviderDialogMessage, SaveProvider } from "./ProviderDialog.ts"
 
 const github: Provider = {
@@ -23,6 +24,14 @@ const readablePages = StatusSource.layerFixture(
   new Map([github.statusUrl, fly.statusUrl].map((url) => [url, Effect.never]))
 )
 
+const status: ReportedStatus = {
+  indicator: "none",
+  description: "All Systems Operational",
+  components: [],
+  incidents: [],
+  updatedAt: DateTime.makeUnsafe(0)
+}
+
 const change = (name: "name" | "group" | "statusUrl" | "probeUrl", value: string) =>
   ProviderDialogMessage.ChangedProviderField({ name, value })
 
@@ -35,6 +44,7 @@ describe("ProviderDialog", () => {
       assert.strictEqual(s.model.form.values.group, "work")
       s.send(change("name", " Fly.io "))
         .send(change("statusUrl", "https://status.flyio.net "))
+        .loaded("inspected", { kind: "statuspage", status })
         .send(ProviderDialogMessage.SubmittedProviderForm())
         .expectExact(SaveProvider)
       assert.deepStrictEqual(s.pending[0]?.command.args, {
@@ -85,6 +95,8 @@ describe("ProviderDialog", () => {
       s.send(ProviderDialogMessage.RequestedOpenProviderDialog())
         .send(change("name", "OpenBot"))
         .send(change("statusUrl", "https://status.openbot.run"))
+        // The check passed, but the page refuses by the time it's saved.
+        .loaded("inspected", { kind: "statuspage", status })
         .send(ProviderDialogMessage.SubmittedProviderForm())
         .expectExact(SaveProvider)
       const request = "https://github.com/jotapemattos/hearsay/issues/new?template=platform-request.yml"
@@ -100,6 +112,7 @@ describe("ProviderDialog", () => {
       s.send(change("name", "OpenBot status"))
       assert.strictEqual(s.model.request, request)
       s.send(change("statusUrl", "https://www.githubstatus.com"))
+        .loaded("inspected", { kind: "statuspage", status })
       assert.deepStrictEqual(errors(), [])
       assert.isNull(s.model.request)
     }))
@@ -110,10 +123,53 @@ describe("ProviderDialog", () => {
       s.send(ProviderDialogMessage.RequestedOpenProviderDialog())
         .send(change("name", "OpenBot"))
         .send(change("statusUrl", "https://status.openbot.run"))
+        .loaded("inspected", { kind: "statuspage", status })
         .send(ProviderDialogMessage.SubmittedProviderForm())
         .expectExact(SaveProvider)
       s.resolve(SaveProvider, ProviderDialogMessage.RejectedStatusUrl({ message: "Couldn't reach this page…", request: null }))
       assert.isNull(s.model.request)
+    }))
+
+  // What the field says once the page is checked, as `view` derives it.
+  const statusUrlField = (
+    form: typeof ProviderForm.State.Type,
+    inspected: Parameters<typeof statusUrlChecks>[0]
+  ) => ProviderForm.validate(form, { statusUrl: statusUrlChecks(inspected) }).fields.statusUrl
+
+  it.effect("reads the status page before saving and says what it found", () =>
+    Effect.gen(function*() {
+      const s = yield* Story.make(ProviderDialog, { provider: null, groups: ["work"] })
+      s.send(ProviderDialogMessage.RequestedOpenProviderDialog())
+        .send(change("statusUrl", "https://status.flyio.net"))
+        .keepPending("inspected")
+        .send(ProviderDialogMessage.LeftProviderField({ name: "statusUrl" }))
+      assert.strictEqual(statusUrlField(s.model.form, s.queries.inspected)._tag, "Validating")
+      s.loaded("inspected", { kind: "statuspage", status })
+      assert.strictEqual(statusUrlField(s.model.form, s.queries.inspected)._tag, "Valid")
+    }))
+
+  it.effect("shows a page it can't read on the field before saving", () =>
+    Effect.gen(function*() {
+      const s = yield* Story.make(ProviderDialog, { provider: null, groups: ["work"] })
+      s.send(ProviderDialogMessage.RequestedOpenProviderDialog())
+        .send(change("statusUrl", "https://status.openbot.run"))
+        .keepPending("inspected")
+        .send(ProviderDialogMessage.LeftProviderField({ name: "statusUrl" }))
+        .loadFailed("inspected", new UnreadableStatusPage({ url: "https://status.openbot.run" }))
+      const field = statusUrlField(s.model.form, s.queries.inspected)
+      assert.deepStrictEqual(field._tag === "Invalid" ? field.errors : [], [
+        statusUrlProblem(new UnreadableStatusPage({ url: "https://status.openbot.run" }))
+      ])
+    }))
+
+  it.effect("doesn't check an edit's own saved page, or an address that isn't one", () =>
+    Effect.gen(function*() {
+      const edit = yield* Story.make(ProviderDialog, { provider: github, groups: ["work"] })
+      edit.send(ProviderDialogMessage.RequestedOpenProviderDialog())
+      assert.strictEqual(edit.queries.inspected._tag, "Initial")
+      const add = yield* Story.make(ProviderDialog, { provider: null, groups: ["work"] })
+      add.send(ProviderDialogMessage.RequestedOpenProviderDialog()).send(change("statusUrl", "status.flyio"))
+      assert.strictEqual(add.queries.inspected._tag, "Initial")
     }))
 
   it.effect("keeps a typed draft on a stray press outside, but Escape closes", () =>

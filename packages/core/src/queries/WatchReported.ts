@@ -2,13 +2,14 @@ import type { FetchError } from "#domain/FetchError"
 import { ReportedTimeline, type ReportSample } from "#domain/Observation"
 import { StatusPage } from "#domain/Provider"
 import type { ReportedStatus } from "#domain/ReportedStatus"
-import { DateTime, Effect, Schedule, Stream } from "effect"
+import { DateTime, Duration, Effect, Schedule, Stream } from "effect"
 import { Query } from "effect/ui"
 import { StatusSource } from "../status/services/StatusSource.ts"
 import { Timelines } from "../timelines/services/Timelines.ts"
 
 // How often a status page is read while someone watches it.
-export const reportedEvery = Schedule.spaced("60 seconds")
+export const reportedInterval = Duration.minutes(1)
+export const reportedEvery = Schedule.spaced(reportedInterval)
 
 // Turns one read into a sample. The read's failure becomes data, so the
 // stream never fails: a typed stream failure would close it for good.

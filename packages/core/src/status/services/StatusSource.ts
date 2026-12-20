@@ -14,12 +14,20 @@ import { StatuspalSource } from "./StatuspalSource.ts"
 // Statuspage, and its API is the most specific.
 const kinds: ReadonlyArray<ProviderKind> = ["statuspage", "betterstack", "instatus", "cachet", "statuspal"]
 
+// A page read once to learn what it is: its platform and what it says.
+export interface InspectedPage {
+  readonly kind: ProviderKind
+  readonly status: ReportedStatus
+}
+
+export type StatusPageRefusal = UnreadableStatusPage | BlockedStatusPage | UnreachableStatusPage
+
 interface Detector {
   // Which platform a page runs on, found by reading it as every kind at
   // once and keeping the first, in `kinds` order, that decodes.
-  detect(
-    statusUrl: string
-  ): Effect.Effect<ProviderKind, UnreadableStatusPage | BlockedStatusPage | UnreachableStatusPage>
+  detect(statusUrl: string): Effect.Effect<ProviderKind, StatusPageRefusal>
+  // The same read, keeping what the page said: for showing it before saving.
+  inspect(statusUrl: string): Effect.Effect<InspectedPage, StatusPageRefusal>
 }
 
 // Whether anything answers at `url`, whatever it says. A `no-cors` request
@@ -51,14 +59,15 @@ export class StatusSource extends Context.Service<StatusSource, StatusReporter &
         cachet: yield* CachetSource,
         statuspal: yield* StatuspalSource
       } satisfies Record<ProviderKind, StatusReporter>
-      const detect = Effect.fn("StatusSource.detect")(function*(statusUrl: string) {
+      const inspect = Effect.fn("StatusSource.inspect")(function*(statusUrl: string) {
         const results = yield* Effect.forEach(
           kinds,
           (kind) => Effect.result(sources[kind].reported({ kind, statusUrl })),
           { concurrency: "unbounded" }
         )
         const index = results.findIndex(Result.isSuccess)
-        if (index >= 0) return kinds[index]!
+        const found = results[index]
+        if (found !== undefined && Result.isSuccess(found)) return { kind: kinds[index]!, status: found.success }
         // Every kind failed. If none failed to connect, the page is on no
         // platform we read.
         const unreachable = results.some((result) =>
@@ -73,7 +82,8 @@ export class StatusSource extends Context.Service<StatusSource, StatusReporter &
       })
       return StatusSource.of({
         reported: (page) => sources[page.kind].reported(page),
-        detect
+        detect: (statusUrl) => Effect.map(inspect(statusUrl), ({ kind }) => kind),
+        inspect
       })
     })
   )
@@ -98,7 +108,16 @@ export class StatusSource extends Context.Service<StatusSource, StatusReporter &
         detect: (statusUrl) =>
           answers.has(statusUrl)
             ? Effect.succeed("statuspage" as const)
-            : Effect.fail(new UnreadableStatusPage({ url: statusUrl }))
+            : Effect.fail(new UnreadableStatusPage({ url: statusUrl })),
+        inspect: (statusUrl) => {
+          const answer = answers.get(statusUrl)
+          return answer === undefined
+            ? Effect.fail(new UnreadableStatusPage({ url: statusUrl }))
+            : answer.pipe(
+              Effect.map((status) => ({ kind: "statuspage" as const, status })),
+              Effect.mapError(() => new UnreachableStatusPage({ url: statusUrl }))
+            )
+        }
       })
     )
 }
