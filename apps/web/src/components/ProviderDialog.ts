@@ -5,6 +5,7 @@ import {
   fieldLabels,
   ProviderForm,
   makeSaveDraft,
+  platformRequest,
   statusUrlProblem,
   valuesOf
 } from "@hearsay/core/providers/ProviderForm"
@@ -22,8 +23,9 @@ export const ProviderDialogMessage = UiSchema.TaggedEnum({
   SubmittedProviderForm: {},
   SucceededSaveProvider: { provider: Provider },
   FailedSaveProvider: { message: Schema.String },
-  // The status page isn't one hearsay can read: shown on its field.
-  RejectedStatusUrl: { message: Schema.String }
+  // The status page isn't one hearsay can read: shown on its field, with
+  // a link to request its platform when it's on none hearsay knows.
+  RejectedStatusUrl: { message: Schema.String, request: Schema.NullOr(Schema.String) }
 })
 
 export const ProviderDialogEvents = UiSchema.TaggedEnum({
@@ -50,7 +52,7 @@ export class SaveProvider extends Command.Service<SaveProvider>()(
             onFailure: (error) =>
               error._tag === "ProviderStoreError"
                 ? ProviderDialogMessage.FailedSaveProvider({ message: error.message })
-                : ProviderDialogMessage.RejectedStatusUrl({ message: statusUrlProblem(error) })
+                : ProviderDialogMessage.RejectedStatusUrl({ message: statusUrlProblem(error), request: platformRequest(error) })
           })
         )
     })
@@ -69,7 +71,9 @@ export const ProviderDialog = Html.component({
   model: Schema.Struct({
     open: Schema.Boolean,
     form: ProviderForm.State,
-    problem: Schema.NullOr(Schema.String)
+    problem: Schema.NullOr(Schema.String),
+    // The issue link offered under a refused status page, until it changes.
+    request: Schema.NullOr(Schema.String)
   }),
   message: ProviderDialogMessage,
   events: ProviderDialogEvents
@@ -77,7 +81,8 @@ export const ProviderDialog = Html.component({
   init: ($) => ({
     open: false,
     form: ProviderForm.init(valuesOf($.props.provider, $.props.groups[0] ?? "")),
-    problem: null
+    problem: null,
+    request: null
   }),
   update: {
     // Every opening starts from the saved provider, not a stale draft.
@@ -85,13 +90,15 @@ export const ProviderDialog = Html.component({
       $.evolve({
         open: true,
         form: ProviderForm.init(valuesOf($.props.provider, $.props.groups[0] ?? "")),
-        problem: null
+        problem: null,
+        request: null
       }),
     // A stray press outside doesn't throw away what was typed; Escape and
     // Cancel still close.
     RequestedCloseProviderDialog: ($, { reason }) =>
       reason === "outside-press" && $.model.form.edited.length > 0 ? $.model : $.evolve({ open: false }),
-    ChangedProviderField: ($, { name, value }) => $.evolve({ form: ProviderForm.change(name, value) }),
+    ChangedProviderField: ($, { name, value }) =>
+      $.evolve({ form: ProviderForm.change(name, value), request: name === "statusUrl" ? null : $.model.request }),
     LeftProviderField: ($, { name }) => $.evolve({ form: ProviderForm.blur(name) }),
     SubmittedProviderForm: ($) => {
       const form = ProviderForm.submit($.model.form)
@@ -106,7 +113,8 @@ export const ProviderDialog = Html.component({
       $.evolve({ open: false }).emit(ProviderDialogEvents.Saved({ provider })),
     FailedSaveProvider: ($, { message }) => $.evolve({ problem: message }),
     // `reject` shows the error on the field until its value changes.
-    RejectedStatusUrl: ($, { message }) => $.evolve({ form: ProviderForm.reject($.model.form, { statusUrl: [message] }) })
+    RejectedStatusUrl: ($, { message, request }) =>
+      $.evolve({ form: ProviderForm.reject($.model.form, { statusUrl: [message] }), request })
   },
   view: (h, model) => {
     const { fields } = ProviderForm.validate(model.form)
@@ -134,7 +142,13 @@ export const ProviderDialog = Html.component({
               type: name === "statusUrl" || name === "probeUrl" ? "url" : "text"
             }).on("blur", ProviderDialogMessage.LeftProviderField({ name })),
             hint !== null && part.description(h.p.class("field__hint"))?.children(hint),
-            result._tag === "Invalid" && part.error(h.p.class("field__error"))?.children(result.errors[0])
+            result._tag === "Invalid" && part.error(h.p.class("field__error"))?.children(result.errors[0]),
+            name === "statusUrl" && model.request !== null && h.p.class("field__hint field__request").children(
+              "Not on the list? ",
+              h.a.attrs({ href: model.request, target: "_blank", rel: "noopener noreferrer" }).children(
+                "Request this platform ↗"
+              )
+            )
           )
       })
     }

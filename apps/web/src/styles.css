@@ -989,6 +989,10 @@ a {
   font-size: 13px;
 }
 
+.field__request a {
+  color: var(--text);
+}
+
 .field__error,
 .form__problem {
   margin: 0;

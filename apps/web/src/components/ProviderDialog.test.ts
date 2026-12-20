@@ -1,10 +1,10 @@
-import { type Provider, ProviderStoreError } from "@hearsay/core/domain/Provider"
+import { type Provider, ProviderStoreError, UnreadableStatusPage } from "@hearsay/core/domain/Provider"
 import { assert, describe, it, layer } from "@effect/vitest"
 import { Effect, Layer } from "effect"
 import { Story } from "effect/ui/testing"
 import { ProviderStore } from "@hearsay/core/providers/services/ProviderStore"
 import { StatusSource } from "@hearsay/core/status/services/StatusSource"
-import { ProviderForm } from "@hearsay/core/providers/ProviderForm"
+import { platformRequestUrl, ProviderForm, statusUrlProblem } from "@hearsay/core/providers/ProviderForm"
 import { ProviderDialog, ProviderDialogEvents, ProviderDialogMessage, SaveProvider } from "./ProviderDialog.ts"
 
 const github: Provider = {
@@ -79,7 +79,7 @@ describe("ProviderDialog", () => {
       assert.isTrue(s.model.open)
     }))
 
-  it.effect("shows a page it can't read on the status page field, until it's changed", () =>
+  it.effect("shows a page it can't read on the status page field, with a request link, until it's changed", () =>
     Effect.gen(function*() {
       const s = yield* Story.make(ProviderDialog, { provider: null, groups: ["work"] })
       s.send(ProviderDialogMessage.RequestedOpenProviderDialog())
@@ -87,15 +87,33 @@ describe("ProviderDialog", () => {
         .send(change("statusUrl", "https://status.openbot.run"))
         .send(ProviderDialogMessage.SubmittedProviderForm())
         .expectExact(SaveProvider)
-      s.resolve(SaveProvider, ProviderDialogMessage.RejectedStatusUrl({ message: "hearsay can't read this page." }))
+      const request = "https://github.com/jotapemattos/hearsay/issues/new?template=platform-request.yml"
+      s.resolve(SaveProvider, ProviderDialogMessage.RejectedStatusUrl({ message: "hearsay can't read this page.", request }))
       const errors = () => {
         const field = ProviderForm.validate(s.model.form).fields.statusUrl
         return field._tag === "Invalid" ? field.errors : []
       }
       assert.deepStrictEqual(errors(), ["hearsay can't read this page."])
+      assert.strictEqual(s.model.request, request)
       assert.isTrue(s.model.open)
+      // Another field keeps the link; the page's own field drops it.
+      s.send(change("name", "OpenBot status"))
+      assert.strictEqual(s.model.request, request)
       s.send(change("statusUrl", "https://www.githubstatus.com"))
       assert.deepStrictEqual(errors(), [])
+      assert.isNull(s.model.request)
+    }))
+
+  it.effect("offers no request for a page that only blocks reading", () =>
+    Effect.gen(function*() {
+      const s = yield* Story.make(ProviderDialog, { provider: null, groups: ["work"] })
+      s.send(ProviderDialogMessage.RequestedOpenProviderDialog())
+        .send(change("name", "Instatus"))
+        .send(change("statusUrl", "https://status.instatus.com"))
+        .send(ProviderDialogMessage.SubmittedProviderForm())
+        .expectExact(SaveProvider)
+      s.resolve(SaveProvider, ProviderDialogMessage.RejectedStatusUrl({ message: "This page answers…", request: null }))
+      assert.isNull(s.model.request)
     }))
 
   it.effect("keeps a typed draft on a stray press outside, but Escape closes", () =>
@@ -134,7 +152,13 @@ layer(
       Effect.gen(function*() {
         const draft = { name: "OpenBot", group: "work", statusUrl: "https://status.openbot.run" }
         const result = yield* SaveProvider.make({ id: null, draft }).effect
-        assert.strictEqual(result._tag, "RejectedStatusUrl")
+        assert.deepStrictEqual(
+          result,
+          ProviderDialogMessage.RejectedStatusUrl({
+            message: statusUrlProblem(new UnreadableStatusPage({ url: draft.statusUrl })),
+            request: platformRequestUrl(draft.statusUrl)
+          })
+        )
         assert.strictEqual((yield* (yield* ProviderStore).list).length, 2)
       }))
 
