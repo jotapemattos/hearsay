@@ -69,6 +69,19 @@ layer(AppTest, { buildPerTest: true })("App", (it) => {
       yield* play.expect(Locator.text("GitHub is keeping quiet about one")).toExist()
     }))
 
+  it.effect("files the sidebar's providers in folders by group", () =>
+    Effect.gen(function*() {
+      const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
+      const work = HtmlLocator.role("button", { name: /^work, / })
+      // On the dashboard every folder starts closed, and says what's inside.
+      yield* play.expect(work).toHaveAttribute("aria-expanded", "false")
+      yield* play.expect(HtmlLocator.role("button", { name: /^side projects, 3 providers/ })).toExist()
+      yield* play.click(work)
+      yield* play.expect(work).toHaveAttribute("aria-expanded", "true")
+      yield* play.click(work)
+      yield* play.expect(work).toHaveAttribute("aria-expanded", "false")
+    }))
+
   it.effect("narrows the board to providers with a problem", () =>
     Effect.gen(function*() {
       const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
