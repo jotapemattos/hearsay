@@ -166,6 +166,13 @@ describe("StatusSource", () => {
         return yield* (yield* StatusSource).detect(statusUrl)
       }).pipe(withSource(paths))
 
+    it.effect("keeps what the page said when inspecting it", () =>
+      Effect.gen(function*() {
+        const inspected = yield* (yield* StatusSource).inspect(statusUrl)
+        assert.strictEqual(inspected.kind, "statuspage")
+        assert.strictEqual(inspected.status.description, "All Systems Operational")
+      }).pipe(withSource({ "/api/v2/summary.json": summary() })))
+
     it.effect("tells each platform by the API it answers", () =>
       Effect.gen(function*() {
         assert.strictEqual(yield* detected({ "/api/v2/summary.json": summary() }), "statuspage")

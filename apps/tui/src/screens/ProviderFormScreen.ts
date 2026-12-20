@@ -137,11 +137,11 @@ export const ProviderEditor = OpenTui.component({
     const { saving } = model
 
     const field = (name: FieldName) => {
-      const { hint, label, placeholder } = fieldLabels[name]
+      const { hint, label, optional, placeholder } = fieldLabels[name]
       const result = results[name]
       const focused = model.focus === name
       return h.box.key(name).style({ flexDirection: "column", flexShrink: 0, marginTop: 1 }).children(
-        h.text.style({ fg: focused ? color.text : color.muted }).children(h.b(label)),
+        h.text.style({ fg: focused ? color.text : color.muted }).children(h.b(optional ? `${label} (optional)` : label)),
         h.input
           .value(result.value)
           .placeholder(placeholder)

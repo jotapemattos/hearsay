@@ -2,6 +2,7 @@ import { Layer } from "effect"
 import { Query } from "effect/ui"
 import { RetryReportedStatus } from "./commands/RetryReportedStatus.ts"
 import { type Dataset, datasetLayer } from "./datasets/Dataset.ts"
+import { InspectStatusPage } from "./queries/InspectStatusPage.ts"
 import { ListProviders } from "./queries/ListProviders.ts"
 import { WatchProbes } from "./queries/WatchProbes.ts"
 import { WatchReported } from "./queries/WatchReported.ts"
@@ -16,5 +17,6 @@ export const workspaceLayer = (dataset: Dataset) =>
     ListProviders.layer,
     WatchReported.layer,
     WatchProbes.layer,
+    InspectStatusPage.layer,
     RetryReportedStatus.layer
   ).pipe(Layer.provideMerge(Layer.merge(datasetLayer(dataset), Query.layer())))
