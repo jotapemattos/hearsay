@@ -32,11 +32,11 @@ const WorkspaceNoDeps = Html.component({
     const providers = AsyncResult.isSuccess(h.queries.providers) ? h.queries.providers.value : []
     const current = h.props.route._tag === "Provider" ? h.props.route.params.id : null
     return h.div.class("shell").children(
-      // The top bar shares the body's columns: the logo sits over the
-      // sidebar, the rest over the page.
+      // The top bar spans the window; its contents line up with the page's
+      // column below.
       h.header.class("topbar").children(
-        h.a.class("logo").attr("href", AppRoute.Index.href()).children(LogoMark(h), "hearsay"),
-        h.div.class("topbar__main").children(
+        h.div.class("topbar__inner").children(
+          h.a.class("logo").attr("href", AppRoute.Index.href()).children(LogoMark(h), "hearsay"),
           providers.length > 0 &&
             h.p.class("topbar__live").children(
               h.span.class("live-dot").attr("aria-hidden", "true"),
@@ -45,31 +45,34 @@ const WorkspaceNoDeps = Html.component({
               )
             ),
           h.div.class("topbar__actions").children(
-          ProviderBackup(h, { key: "backup", props: { count: providers.length } }),
-          // The list refetches by itself once saved: `SaveProvider`
-          // invalidates it.
-          ProviderDialog(h, {
-            key: "add-provider",
-            props: { provider: null, groups: Array.dedupe(providers.map((provider) => provider.group)) },
-            onEmit: { Saved: () => undefined }
-          })
+            ProviderBackup(h, { key: "backup", props: { count: providers.length } }),
+            // The list refetches by itself once saved: `SaveProvider`
+            // invalidates it.
+            ProviderDialog(h, {
+              key: "add-provider",
+              props: { provider: null, groups: Array.dedupe(providers.map((provider) => provider.group)) },
+              onEmit: { Saved: () => undefined }
+            })
           )
         )
       ),
-      h.div.class("shell__body").children(
-        Sidebar(h, { props: { current } }),
-        h.main.class("page").children(
-          // Pages are keyed by path, so a new path mounts a fresh page.
-          AppRoute.match(h.props.route, {
-            Index: (route) => DashboardPage(h, { key: AppRoute.printPath(route) }),
-            Provider: (route) => ProviderPage(h, { key: AppRoute.printPath(route), props: { id: route.params.id } }),
-            NotFound: () =>
-              h.section.class("band", "empty").children(
-                h.h2("Page not found"),
-                h.a.attr("href", AppRoute.Index.href()).children("Back to all providers")
-              )
-          })
-        )
+      h.main.class("page").children(
+        // Pages are keyed by path, so a new path mounts a fresh page. The
+        // dashboard has the room to itself; a provider's page keeps an index
+        // of the others beside it.
+        AppRoute.match(h.props.route, {
+          Index: (route) => DashboardPage(h, { key: AppRoute.printPath(route) }),
+          Provider: (route) =>
+            h.div.class("with-index").children(
+              Sidebar(h, { props: { current } }),
+              ProviderPage(h, { key: AppRoute.printPath(route), props: { id: route.params.id } })
+            ),
+          NotFound: () =>
+            h.section.class("band", "empty").children(
+              h.h2("Page not found"),
+              h.a.attr("href", AppRoute.Index.href()).children("Back to all providers")
+            )
+        })
       )
     )
   }
