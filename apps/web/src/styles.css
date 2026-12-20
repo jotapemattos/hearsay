@@ -341,8 +341,8 @@ a {
     display: none;
   }
 
-  .sidebar {
-    display: none;
+  .shell__body {
+    align-content: start;
   }
 
   .band {
@@ -2078,3 +2078,55 @@ a {
   }
 }
 
+/* Narrow screens: the folders sit above the page instead of beside it, and
+   the board keeps only who and what they say. */
+@media (max-width: 900px) {
+  .sidebar {
+    padding: 16px 12px;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+}
+
+@media (max-width: 640px) {
+  .board__row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .board__row > :nth-child(n + 3),
+  .board__claim,
+  .board__columns {
+    display: none;
+  }
+
+  .board__header {
+    flex-wrap: wrap;
+    padding-top: 28px;
+  }
+
+  .scoreboard__cell,
+  .scoreboard__cell:first-child {
+    padding: 16px var(--inset) 18px;
+  }
+
+  .scoreboard__cell + .scoreboard__cell {
+    padding-left: 16px;
+  }
+
+  .scoreboard dd {
+    font-size: 40px;
+    line-height: 44px;
+  }
+
+  .scoreboard dt {
+    white-space: normal;
+  }
+
+  .scoreboard dt::before {
+    display: none;
+  }
+
+  .detail__header {
+    align-items: flex-start;
+  }
+}
