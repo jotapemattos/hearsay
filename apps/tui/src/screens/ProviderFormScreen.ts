@@ -187,7 +187,7 @@ export const ProviderEditor = OpenTui.component({
           ? h.text.style({ fg: color.muted }).children(hint)
           : null,
         name === "statusUrl" && model.request !== null && h.text.style({ fg: color.muted }).children(
-          "Not on the list? ",
+          "Hosted somewhere hearsay doesn't read yet? ",
           h.a("Request this platform ↗").href(linkable(model.request) ? model.request : undefined),
           model.copied === null ? "" : `  ${model.copied}`
         )

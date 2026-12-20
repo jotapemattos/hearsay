@@ -189,7 +189,7 @@ export const ProviderDialog = Html.component({
               : hint !== null && part.description(h.p.class("field__hint"))?.children(hint),
             name === "statusUrl" && result._tag === "Invalid" && request !== null &&
               h.p.class("field__hint field__request").children(
-                "Not on the list? ",
+                "Hosted somewhere hearsay doesn't read yet? ",
                 h.a.attrs({ href: request, target: "_blank", rel: "noopener noreferrer" }).children(
                   "Request this platform ↗"
                 )
