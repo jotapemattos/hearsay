@@ -1,34 +1,47 @@
-/* hearsay's own palette (paper, ink, and an ultraviolet accent that marks
-   a silent outage) on a structure taken from technical sites: full-width
-   bands split by hairlines, one centred column of content inside them, and
-   mono labels. */
+/* hearsay's own palette, in pastels: soft fills with dark text on them,
+   and a lavender accent that marks a silent outage. The structure comes
+   from technical sites: full-width bands split by hairlines, one centred
+   column of content inside them, and mono labels. */
 
 :root {
-  --ink: #0e0e0e;
-  --text: #000000;
-  --body: #3a3a3a;
-  --soft: #444444;
-  --muted: #6b6b6b;
-  --faint: #8a8a8a;
-  --line: #e7e7e3;
-  --line-strong: #d2d2cc;
-  --paper: #f7f7f4;
+  --ink: #1c1a24;
+  --text: #17151f;
+  --body: #3d3a45;
+  --soft: #4a4752;
+  --muted: #6b6873;
+  --faint: #8d8a94;
+  --bg: #fcfbf8;
+  --line: #ebe7df;
+  --line-strong: #dad5cb;
+  --paper: #f5f2ec;
+
+  /* Each status is three tones: a mid pastel for dots, bars and edges, a
+     pale fill, and a dark ink for any text set on either. Every ink is AA
+     on its fill. */
+  --ok: #74c69a;
+  --ok-soft: #e3f4ea;
+  --ok-ink: #1f5d3b;
+  --minor: #f2b062;
+  --minor-soft: #fdefdc;
+  --minor-ink: #84460d;
+  --major: #f2b062;
+  --critical: #ef8c82;
+  --critical-soft: #fde5e2;
+  --critical-ink: #962b22;
+  --maintenance: #a9b4c6;
+  --maintenance-soft: #edf0f5;
+  --maintenance-ink: #3f4b5e;
+  --loading: #d9d5ce;
+  --probe: #b3bac6;
+
   /* The accent belongs to one idea: the page says fine, our probes say
-     otherwise. White on it is 6.1:1, and it shares no hue with a status. */
-  --accent: #5b3df5;
-  --accent-ink: #3f22d6;
-  --accent-soft: #f1eeff;
-  --accent-tint: #f8f6ff;
-  --ok: #1e7a46;
-  --ok-soft: #e8f3ec;
-  --minor: #d9730d;
-  --minor-soft: #fcebdd;
-  --major: #d9730d;
-  --critical: #d92d20;
-  --critical-soft: #fdecea;
-  --maintenance: #52627a;
-  --maintenance-soft: #edf0f4;
-  --loading: #c8c8c8;
+     otherwise. It is the only state that fills whole surfaces, and the
+     only one with a darker edge, so it outranks every other colour. */
+  --accent: #a58cff;
+  --accent-edge: #7d61f0;
+  --accent-soft: #e6deff;
+  --accent-tint: #f6f2ff;
+  --accent-ink: #36278a;
 
   --sans: "Inter", system-ui, sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, monospace;
@@ -49,7 +62,7 @@
   --hover: 150ms;
 
   color: var(--text);
-  background: #ffffff;
+  background: var(--bg);
   font: 14px/1.4 var(--sans);
   font-synthesis: none;
   -webkit-font-smoothing: antialiased;
@@ -80,12 +93,12 @@ a {
 
 ::selection {
   color: var(--ink);
-  background: #ddd5ff;
+  background: var(--accent-soft);
 }
 
 /* One focus ring for anything focusable that doesn't draw its own. */
 :where(a, button, summary, [tabindex]):focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--accent-edge);
   outline-offset: 2px;
   border-radius: 2px;
 }
@@ -131,7 +144,7 @@ p {
   top: 0;
   z-index: 2;
   border-bottom: 1px solid var(--line);
-  background: rgb(255 255 255 / 0.86);
+  background: rgb(252 251 248 / 0.86);
   backdrop-filter: blur(10px) saturate(1.4);
 }
 
@@ -148,7 +161,7 @@ p {
 
 @keyframes topbar-lift {
   to {
-    background: rgb(255 255 255 / 0.8);
+    background: rgb(252 251 248 / 0.8);
     box-shadow: 0 10px 24px -18px rgb(0 0 0 / 0.35);
   }
 }
@@ -214,7 +227,7 @@ p {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--ok);
+  background: #4fb47f;
 }
 
 .live-dot::after {
@@ -222,7 +235,7 @@ p {
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background: var(--ok);
+  background: #4fb47f;
   animation: breathe 2.4s var(--ease-out) infinite;
 }
 
@@ -384,9 +397,10 @@ p {
   }
 }
 
-/* The providers index: the folders of providers by group. On the
-   dashboard it's the room panel beside the verdict; on a provider's page
-   it's a column beside the page, in view while the page scrolls. */
+/* The room: every provider, filed in folders by group. It's a strip of
+   folder cards under the top bar, on every page: across the window rather
+   than down its side, so it takes the height of one row of cards instead
+   of a column of width. An open folder lists its providers in its card. */
 
 .sidebar {
   display: flex;
@@ -423,28 +437,74 @@ p {
   text-transform: uppercase;
 }
 
-/* Inside a band, the index keeps its own small title. */
-.band .sidebar__title {
-  font-size: 11px;
-  font-weight: 400;
-  letter-spacing: 0.08em;
-  line-height: 16px;
+.room {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 12px 32px;
+  padding: 14px var(--inset);
+  border-bottom: 1px solid var(--line);
+  background: var(--paper);
 }
 
-/* What the dots mean, at the foot of the room. */
+.room .sidebar > div {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 8px 20px;
+}
+
+.room .sidebar__title {
+  padding: 0;
+  line-height: 38px;
+}
+
+.room .sidebar__section {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(232px, 1fr));
+  align-items: start;
+  gap: 8px;
+}
+
+.room .sidebar__folder,
+.room .sidebar__folder + .sidebar__folder {
+  margin: 0;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #ffffff;
+  transition:
+    border-color var(--hover) ease,
+    box-shadow 240ms ease;
+}
+
+.room .sidebar__folder--open {
+  border-color: var(--line-strong);
+  box-shadow: 0 6px 18px -12px rgb(28 26 36 / 0.25);
+}
+
+.room .sidebar__folder-toggle--current {
+  background: var(--paper);
+  box-shadow: none;
+}
+
+.room .sidebar__item[aria-current="page"] {
+  background: var(--paper);
+}
+
+/* What the dots mean, at the strip's end. */
 .room__legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 14px;
+  gap: 4px 14px;
   margin: 0;
-  padding: 12px 10px 0;
-  border-top: 1px solid var(--line);
+  padding: 0;
   list-style: none;
   color: var(--muted);
   font-family: var(--mono);
   font-size: 10.5px;
   letter-spacing: 0.06em;
-  line-height: 16px;
+  line-height: 38px;
   text-transform: uppercase;
 }
 
@@ -455,48 +515,23 @@ p {
   white-space: nowrap;
 }
 
-/* Beside a provider's page: the index and the page share the column. */
-.with-index {
-  display: grid;
-  grid-template-columns: 232px minmax(0, 1fr);
-  gap: 48px;
-  padding-inline: var(--inset);
-}
-
-.with-index > .sidebar {
-  position: sticky;
-  top: var(--bar);
-  align-self: start;
-  max-height: calc(100vh - var(--bar));
-  margin-left: -10px;
-  padding: 44px 0 24px;
-  overflow-y: auto;
-  scrollbar-width: thin;
-}
-
-/* The page's bands run to the column's edge here, not the window's. */
-.with-index > .detail {
-  --inset: 0px;
-}
-
 @media (max-width: 1024px) {
-  .with-index {
-    display: block;
-    padding-inline: 0;
+  .room {
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .with-index > .sidebar {
-    position: static;
-    max-height: none;
-    margin: 0;
-    padding: 20px calc(var(--inset) - 10px);
-    border-bottom: 1px solid var(--line);
-    background: var(--paper);
-    overflow: visible;
+  .room__legend {
+    line-height: 16px;
+  }
+}
+
+@media (max-width: 640px) {
+  .room .sidebar > div {
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .with-index > .detail {
-    --inset: max(var(--gap), calc((100cqw - var(--max)) / 2));
+  .room .sidebar__title {
+    line-height: 16px;
   }
 }
 
@@ -768,12 +803,12 @@ p {
   height: 6px;
 }
 
-.verdict-operational { --verdict: var(--ok); --verdict-soft: var(--ok-soft); }
-.verdict-degraded { --verdict: var(--minor); --verdict-soft: var(--minor-soft); }
+.verdict-operational { --verdict: var(--ok); --verdict-soft: var(--ok-soft); --verdict-ink: var(--ok-ink); }
+.verdict-degraded { --verdict: var(--minor); --verdict-soft: var(--minor-soft); --verdict-ink: var(--minor-ink); }
 .verdict-outage,
-.verdict-unreachable { --verdict: var(--critical); --verdict-soft: var(--critical-soft); }
-.verdict-maintenance { --verdict: var(--maintenance); --verdict-soft: var(--maintenance-soft); }
-.verdict-silent { --verdict: var(--accent); --verdict-soft: var(--accent-soft); }
+.verdict-unreachable { --verdict: var(--critical); --verdict-soft: var(--critical-soft); --verdict-ink: var(--critical-ink); }
+.verdict-maintenance { --verdict: var(--maintenance); --verdict-soft: var(--maintenance-soft); --verdict-ink: var(--maintenance-ink); }
+.verdict-silent { --verdict: var(--accent-edge); --verdict-soft: var(--accent-soft); --verdict-ink: var(--accent-ink); }
 .verdict-loading { --verdict: var(--loading); --verdict-soft: var(--paper); }
 
 .dot[class*="verdict-"] {
@@ -912,12 +947,12 @@ p {
   }
 
   .button--danger-solid:hover:not(:disabled) {
-    background: #b9231a;
+    background: #fbd5d0;
   }
 }
 
 .button:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--accent-edge);
   outline-offset: 2px;
 }
 
@@ -933,11 +968,13 @@ p {
 }
 
 .button--danger {
-  color: var(--critical);
+  color: var(--critical-ink);
 }
 
 .button--danger-solid {
-  background: var(--critical);
+  color: var(--critical-ink);
+  background: var(--critical-soft);
+  box-shadow: inset 0 0 0 1px var(--critical);
 }
 
 .button--plain {
@@ -950,7 +987,7 @@ p {
 }
 
 .row__status--error {
-  color: var(--critical);
+  color: var(--critical-ink);
 }
 
 .retry {
@@ -989,7 +1026,7 @@ p {
   height: 0.9em;
   margin: 0.25em 0;
   border-radius: 3px;
-  background: #eeeeea;
+  background: #efebe4;
   animation: pulse 1.2s ease-in-out infinite;
 }
 
@@ -1008,18 +1045,18 @@ p {
 .tone-error { background: var(--critical); }
 .tone-maintenance { background: var(--maintenance); }
 
-/* Dashboard: the verdict on the left, the room on the right. */
+/* Dashboard: the verdict, and the count beside it. */
 
 .hero {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(300px, 340px);
-  align-items: start;
-  gap: 48px 80px;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 360px);
+  align-items: end;
+  gap: 40px 80px;
   padding-block: 64px 56px;
   isolation: isolate;
 }
 
-/* Graph paper, fading in from the left behind the room. */
+/* Graph paper, fading in from the left behind the count. */
 .hero::after {
   content: "";
   position: absolute;
@@ -1030,7 +1067,7 @@ p {
     linear-gradient(90deg, var(--line) 1px, transparent 1px);
   background-size: 40px 40px;
   background-position: right -1px top -1px;
-  mask-image: linear-gradient(to right, transparent, rgb(0 0 0 / 0.75));
+  mask-image: linear-gradient(to right, transparent, rgb(0 0 0 / 0.7));
   pointer-events: none;
 }
 
@@ -1055,8 +1092,9 @@ p {
 /* When nothing answers, "me" takes the highlight and "them" steps back. */
 .hero__me {
   padding-inline: 0.06em;
-  color: #ffffff;
-  background: var(--accent);
+  border-radius: 6px;
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1.5px var(--accent);
 }
 
 .hero__answer {
@@ -1067,49 +1105,44 @@ p {
   line-height: 26px;
 }
 
-/* The room: the index of providers, as a panel beside the verdict. */
-.hero__room {
+/* The scoreboard: one line per kind of answer, stacked into a card. The
+   label leads; the count sits on the right where the eye lands. */
+.scoreboard {
   display: flex;
   flex-direction: column;
-  gap: 16px;
   min-width: 0;
-  padding: 18px 10px 14px;
+  margin: 0;
+  padding: 6px;
   border: 1px solid var(--line);
-  background: rgb(247 247 244 / 0.92);
-  backdrop-filter: blur(2px);
-}
-
-/* The scoreboard: three cells in a row under the answer, sharing edges. */
-.scoreboard {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  max-width: 640px;
-  margin: 40px 0 0;
-  border: 1px solid var(--line);
-  background: #ffffff;
+  border-radius: 14px;
+  background: rgb(255 255 255 / 0.9);
+  box-shadow: 0 10px 30px -22px rgb(28 26 36 / 0.35);
 }
 
 .scoreboard__cell {
   display: flex;
-  flex-direction: column-reverse;
-  justify-content: flex-end;
-  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
   min-width: 0;
-  padding: 18px 20px 20px;
-  transition: background-color 300ms ease;
+  padding: 12px 16px;
+  border-radius: 9px;
+  transition:
+    background-color 300ms ease,
+    box-shadow 300ms ease;
 }
 
 .scoreboard__cell + .scoreboard__cell {
-  border-left: 1px solid var(--line);
+  box-shadow: 0 -1px 0 var(--line);
 }
 
 .scoreboard dd {
   margin: 0;
-  color: var(--verdict);
-  font-size: 48px;
+  color: var(--verdict-ink);
+  font-size: 44px;
   font-weight: 700;
   letter-spacing: -0.04em;
-  line-height: 50px;
+  line-height: 48px;
   /* Each value is keyed, so a new count arrives as a new element: it rises
      out of a slight blur instead of swapping digits in place. */
   transition:
@@ -1128,21 +1161,22 @@ p {
 .scoreboard dt {
   display: flex;
   align-items: center;
-  gap: 8px;
-  color: var(--muted);
+  gap: 10px;
+  min-width: 0;
+  color: var(--soft);
   font-family: var(--mono);
   font-size: 11px;
   letter-spacing: 0.08em;
   line-height: 16px;
   text-transform: uppercase;
-  white-space: nowrap;
 }
 
 .scoreboard dt::before {
   content: "";
   flex-shrink: 0;
-  width: 6px;
-  height: 6px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
   background: var(--verdict);
 }
 
@@ -1150,17 +1184,15 @@ p {
   color: var(--faint);
 }
 
-.scoreboard__cell--lit {
-  background: var(--accent);
+/* A silent outage fills its line: the one filled surface in the card. */
+.scoreboard .scoreboard__cell--lit {
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent);
 }
 
 .scoreboard .scoreboard__cell--lit dd,
 .scoreboard .scoreboard__cell--lit dt {
-  color: #ffffff;
-}
-
-.scoreboard .scoreboard__cell--lit dt::before {
-  background: #ffffff;
+  color: var(--accent-ink);
 }
 
 @media (max-width: 1024px) {
@@ -1170,6 +1202,21 @@ p {
 
   .hero::after {
     inset: 0 0 50% 30%;
+  }
+
+  .scoreboard {
+    flex-direction: row;
+  }
+
+  .scoreboard__cell {
+    flex: 1;
+    flex-direction: column-reverse;
+    align-items: flex-start;
+    gap: 4px;
+  }
+
+  .scoreboard__cell + .scoreboard__cell {
+    box-shadow: -1px 0 0 var(--line);
   }
 }
 
@@ -1228,9 +1275,10 @@ p {
 .tag {
   flex-shrink: 0;
   padding: 4px 8px;
-  border-radius: 2px;
-  color: #ffffff;
-  background: var(--accent);
+  border-radius: 3px;
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent);
   font-family: var(--mono);
   font-size: 11px;
   letter-spacing: 0.06em;
@@ -1261,8 +1309,9 @@ p {
 }
 
 .testimony__side:has(.bubble--alarm) {
-  color: #ffffff;
-  background: var(--accent);
+  color: var(--ink);
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent);
 }
 
 .testimony__label {
@@ -1278,7 +1327,7 @@ p {
 }
 
 .testimony__side:has(.bubble--alarm) .testimony__label {
-  color: rgb(255 255 255 / 0.78);
+  color: var(--accent-ink);
 }
 
 .bubble {
@@ -1530,7 +1579,7 @@ p {
 .row--silent,
 .board__rows > .row--silent:hover {
   background: var(--accent-tint);
-  box-shadow: inset 3px 0 0 var(--accent);
+  box-shadow: inset 3px 0 0 var(--accent-edge);
 }
 
 .board__rows > .row--silent:active {
@@ -1564,7 +1613,7 @@ p {
   gap: 6px;
   padding: 3px 8px 3px 7px;
   border-radius: 3px;
-  color: var(--verdict);
+  color: var(--verdict-ink);
   background: var(--verdict-soft);
   font-family: var(--mono);
   font-size: 11px;
@@ -1601,7 +1650,7 @@ p {
 .probe-bars__bar {
   flex: 0 0 7px;
   border-radius: 1px;
-  background: var(--ink);
+  background: var(--probe);
   transition:
     height 320ms var(--ease-out),
     background-color 300ms ease;
@@ -1787,8 +1836,8 @@ p {
 }
 
 .bars__bar {
-  border-radius: 1px;
-  background: var(--ink);
+  border-radius: 2px;
+  background: var(--probe);
   transition: background-color 300ms ease;
 }
 
@@ -1814,12 +1863,12 @@ p {
 }
 
 /* We see: ink, orange when slow, red when failed. */
-.bars__bar--ok { background: var(--ink); }
+.bars__bar--ok { background: var(--probe); }
 .bars__bar--slow { background: var(--minor); }
 .bars__bar--failed { background: var(--critical); }
 
 /* They say: the page's own colours. */
-.bars__bar--claim-ok { background: var(--ok); opacity: 0.85; }
+.bars__bar--claim-ok { background: var(--ok); }
 .bars__bar--claim-minor,
 .bars__bar--claim-major { background: var(--minor); }
 .bars__bar--claim-critical,
@@ -1921,7 +1970,7 @@ p {
 }
 
 .log td:first-child {
-  width: 120px;
+  width: calc(var(--inset) + 96px);
   padding-left: var(--inset);
 }
 
@@ -1950,12 +1999,12 @@ p {
   text-transform: uppercase;
 }
 
-.log__row--ok .log__pill { color: #2a2a2a; background: #efefed; }
-.log__row--ok .log__detail { color: #2a2a2a; }
-.log__row--slow .log__pill { color: #a85a0b; background: var(--minor-soft); }
-.log__row--slow .log__detail { color: #a85a0b; }
-.log__row--failed .log__pill { color: #b3261e; background: #fbe3e1; }
-.log__row--failed .log__detail { color: #b3261e; }
+.log__row--ok .log__pill { color: var(--soft); background: #efece6; }
+.log__row--ok .log__detail { color: var(--soft); }
+.log__row--slow .log__pill { color: var(--minor-ink); background: var(--minor-soft); }
+.log__row--slow .log__detail { color: var(--minor-ink); }
+.log__row--failed .log__pill { color: var(--critical-ink); background: var(--critical-soft); }
+.log__row--failed .log__detail { color: var(--critical-ink); }
 
 .log__more {
   display: block;
@@ -2096,7 +2145,7 @@ p {
   position: fixed;
   inset: 0;
   z-index: 4;
-  background: rgb(239 239 235 / 0.8);
+  background: rgb(245 242 236 / 0.75);
   backdrop-filter: blur(3px);
   transition: opacity 240ms var(--ease-out);
 }
@@ -2295,7 +2344,7 @@ p {
 }
 
 .field input:focus-visible {
-  outline: 3px solid rgb(91 61 245 / 0.22);
+  outline: 3px solid rgb(165 140 255 / 0.35);
   outline-offset: 0;
   border-color: var(--ink);
 }
@@ -2338,14 +2387,14 @@ p {
 
 .field__error,
 .form__problem {
-  color: var(--critical);
+  color: var(--critical-ink);
 }
 
 .field__check {
   display: flex;
   align-items: center;
   gap: 8px;
-  color: var(--ok);
+  color: var(--ok-ink);
 }
 
 .field__check svg {
@@ -2416,8 +2465,7 @@ p {
    keyed by path, so this plays once per navigation and never on a poll.
    A page made of bands brings them in one after another, top down, with
    shrinking gaps so the last arrives soon after the first. */
-.page > :not(.dashboard, .with-index),
-.with-index > .sidebar,
+.page > :not(.dashboard),
 .dashboard > *,
 .detail > * {
   animation: page-in 320ms var(--ease-out) backwards;
@@ -2453,8 +2501,7 @@ p {
     transition-property: opacity, color, background-color, border-color, box-shadow !important;
   }
 
-  .page > :not(.dashboard, .with-index),
-  .with-index > .sidebar,
+  .page > :not(.dashboard),
   .dashboard > *,
   .detail > * {
     animation-name: fade-in;

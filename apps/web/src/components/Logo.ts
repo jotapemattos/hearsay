@@ -9,7 +9,7 @@ export const LogoMark = <M>(h: Html.H<M>) =>
       stroke: "var(--ink)",
       "stroke-width": "1.6"
     }),
-    [10, 15, 20].map((cx) => h.circle.attrs({ cx: `${cx}`, cy: "11.5", r: "1.8", fill: "#ffffff" }))
+    [10, 15, 20].map((cx) => h.circle.attrs({ cx: `${cx}`, cy: "11.5", r: "1.8", fill: "var(--ink)" }))
   )
 
 export const PlusIcon = <M>(h: Html.H<M>) =>

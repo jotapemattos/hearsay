@@ -56,17 +56,24 @@ const WorkspaceNoDeps = Html.component({
           )
         )
       ),
+      // The room: every provider, filed in folders by group, as a strip of
+      // cards under the top bar on every page. It stays mounted across
+      // navigation, so an open folder stays open.
+      providers.length > 0 &&
+        h.div.class("room").children(
+          Sidebar(h, { props: { current } }),
+          h.ul.class("room__legend").attr("aria-hidden", "true").children(
+            ([["operational", "fine"], ["degraded", "trouble"], ["outage", "down"], ["silent", "silent"]] as const)
+              .map(([verdict, label]) =>
+                h.li.key(verdict).children(h.span.class("dot", "dot--small", `verdict-${verdict}`), label)
+              )
+          )
+        ),
       h.main.class("page").children(
-        // Pages are keyed by path, so a new path mounts a fresh page. The
-        // dashboard has the room to itself; a provider's page keeps an index
-        // of the others beside it.
+        // Pages are keyed by path, so a new path mounts a fresh page.
         AppRoute.match(h.props.route, {
           Index: (route) => DashboardPage(h, { key: AppRoute.printPath(route) }),
-          Provider: (route) =>
-            h.div.class("with-index").children(
-              Sidebar(h, { props: { current } }),
-              ProviderPage(h, { key: AppRoute.printPath(route), props: { id: route.params.id } })
-            ),
+          Provider: (route) => ProviderPage(h, { key: AppRoute.printPath(route), props: { id: route.params.id } }),
           NotFound: () =>
             h.section.class("band", "empty").children(
               h.h2("Page not found"),
