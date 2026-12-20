@@ -1,5 +1,6 @@
 import { Provider, ProviderStoreError } from "#domain/Provider"
-import { Context, Effect, Layer, Option, Ref, Schema, Semaphore } from "effect"
+import { decodeProviderList, encodeProviderList } from "#domain/ProviderList"
+import { Context, Effect, Exit, Layer, Ref, Schema, Semaphore } from "effect"
 import { KeyValueStore } from "effect/persistence"
 import defaultProvidersJson from "../defaultProviders.json" with { type: "json" }
 
@@ -23,30 +24,39 @@ export class ProviderStore extends Context.Service<ProviderStore, {
         }))
     )
 
-  // The list as JSON under one key of a `KeyValueStore`, which `main.ts`
-  // backs with `localStorage`. Before anything is saved the list is the
-  // defaults, so a first visit isn't empty.
+  // The list as a versioned JSON document (see `ProviderList`) under one
+  // key of a `KeyValueStore`: `localStorage` in the browser, a file in the
+  // terminal. Before anything is saved the list is the defaults, so a first
+  // visit isn't empty. A list saved before versions reads as it was.
   static readonly layerKeyValueStore = Layer.effect(
     ProviderStore,
     Effect.gen(function*() {
-      const store = KeyValueStore.toSchemaStore(
-        KeyValueStore.prefix(yield* KeyValueStore.KeyValueStore, "hearsay/"),
-        Schema.Array(Provider)
-      )
-      const failed = (action: string) => (error: KeyValueStore.KeyValueStoreError | Schema.SchemaError) =>
-        new ProviderStoreError({ message: `Couldn't ${action} the saved providers: ${error.message}` })
+      const store = KeyValueStore.prefix(yield* KeyValueStore.KeyValueStore, "hearsay/")
+      const failed = (what: string) => (error: { readonly message: string }) =>
+        new ProviderStoreError({ message: `${what} ${error.message}` })
+      const decodeSaved = (saved: string | undefined) =>
+        saved === undefined ? defaultProviders : decodeProviderList(saved)
       return yield* make({
-        read: store.get(key).pipe(
-          Effect.flatMap(Option.match({ onNone: () => defaultProviders, onSome: Effect.succeed })),
-          Effect.mapError(failed("read"))
-        ),
-        write: (next) => store.set(key, next).pipe(Effect.mapError(failed("save")))
+        read: store.get(key).pipe(Effect.flatMap(decodeSaved), Effect.mapError(failed("Couldn't read the saved providers."))),
+        // A saved list that no longer decodes is set aside before it's
+        // overwritten, so starting over or importing never loses it.
+        write: (next) =>
+          Effect.gen(function*() {
+            const json = yield* encodeProviderList(next)
+            const saved = yield* store.get(key)
+            if (saved !== undefined && Exit.isFailure(yield* Effect.exit(decodeProviderList(saved)))) {
+              yield* store.set(unreadableKey, saved)
+            }
+            yield* store.set(key, json)
+          }).pipe(Effect.mapError(failed("Couldn't save the providers.")))
       })
     })
   )
 }
 
 const key = "providers"
+// Where a saved list that no longer decodes is kept, under the same prefix.
+const unreadableKey = "providers-unreadable"
 
 // A save or removal reads the whole list, changes it and writes it back.
 // The semaphore runs writes one at a time, so two quick saves can't lose

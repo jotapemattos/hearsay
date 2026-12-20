@@ -1,4 +1,5 @@
 import { LogoMark } from "#components/Logo"
+import { ExportProviders, ImportProviders, ProviderBackup } from "#components/ProviderBackup"
 import { ProviderDialog, SaveProvider } from "#components/ProviderDialog"
 import { RemoveProvider } from "#components/RemoveProviderDialog"
 import { Sidebar } from "#components/Sidebar"
@@ -44,6 +45,7 @@ const WorkspaceNoDeps = Html.component({
               )
             ),
           h.div.class("topbar__actions").children(
+          ProviderBackup(h, { key: "backup", props: { count: providers.length } }),
           // The list refetches by itself once saved: `SaveProvider`
           // invalidates it.
           ProviderDialog(h, {
@@ -77,7 +79,13 @@ const WorkspaceNoDeps = Html.component({
 // queries from `workspaceLayer`, and the web's own Commands on top.
 export const Workspace = WorkspaceNoDeps.pipe(
   Component.provide((props: { readonly dataset: Dataset; readonly route: AppRoute }) =>
-    Layer.mergeAll(AddDefaultProviders.layer, SaveProvider.layer, RemoveProvider.layer).pipe(
+    Layer.mergeAll(
+      AddDefaultProviders.layer,
+      SaveProvider.layer,
+      RemoveProvider.layer,
+      ExportProviders.layer,
+      ImportProviders.layer
+    ).pipe(
       Layer.provideMerge(workspaceLayer(props.dataset))
     )
   )

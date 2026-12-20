@@ -1,0 +1,98 @@
+import { assert, describe, it } from "@effect/vitest"
+import { Effect } from "effect"
+import type { Provider } from "./Provider.ts"
+import { decodeProviderList, encodeProviderList, providerListFormat } from "./ProviderList.ts"
+
+const github: Provider = {
+  id: "github",
+  name: "GitHub",
+  group: "work",
+  kind: "statuspage",
+  statusUrl: "https://www.githubstatus.com",
+  probeUrl: "https://api.github.com"
+}
+const fly: Provider = { id: "fly-io", name: "Fly.io", group: "side projects", kind: "statuspage", statusUrl: "https://status.flyio.net" }
+
+// A current-version document around entries that may not be valid.
+type Entry = Partial<Record<keyof Provider, string | number>>
+const document = (providers: ReadonlyArray<Entry>) => JSON.stringify({ format: providerListFormat, version: 1, providers })
+
+const failure = (text: string) => Effect.flip(decodeProviderList(text))
+
+describe("ProviderList", () => {
+  it.effect("encodes the current version and decodes it back", () =>
+    Effect.gen(function*() {
+      const json = yield* encodeProviderList([github, fly])
+      assert.deepStrictEqual(JSON.parse(json), { format: providerListFormat, version: 1, providers: [github, fly] })
+      assert.deepStrictEqual(yield* decodeProviderList(json), [github, fly])
+    }))
+
+  it.effect("reads a list saved before versions, as a bare array", () =>
+    Effect.gen(function*() {
+      assert.deepStrictEqual(yield* decodeProviderList(JSON.stringify([fly, github])), [fly, github])
+    }))
+
+  it.effect("decodes an empty list", () =>
+    Effect.gen(function*() {
+      assert.deepStrictEqual(yield* decodeProviderList(document([])), [])
+    }))
+
+  it.effect("says a document isn't JSON", () =>
+    Effect.gen(function*() {
+      const error = yield* failure("{not json")
+      assert.strictEqual(error.reason, "not-json")
+      assert.strictEqual(error.message, "It isn't JSON.")
+    }))
+
+  it.effect("says JSON that isn't a hearsay list isn't one", () =>
+    Effect.gen(function*() {
+      for (const text of ['{"name":"package.json"}', '"providers"', "null", JSON.stringify({ format: "other", version: 1 })]) {
+        assert.strictEqual((yield* failure(text)).reason, "not-a-provider-list", text)
+      }
+    }))
+
+  it.effect("says a list from a newer version of hearsay is one", () =>
+    Effect.gen(function*() {
+      const error = yield* failure(JSON.stringify({ format: providerListFormat, version: 2, providers: [], tags: [] }))
+      assert.strictEqual(error.reason, "newer-version")
+      assert.strictEqual(error.message, "It was saved by a newer version of hearsay.")
+    }))
+
+  it.effect("points at the provider that isn't valid", () =>
+    Effect.gen(function*() {
+      const error = yield* failure(document([github, { ...fly, kind: "pingdom" }]))
+      assert.strictEqual(error.reason, "invalid")
+      assert.include(error.message, '["providers"][1]["kind"]')
+    }))
+
+  it.effect("points into an old bare array too", () =>
+    Effect.gen(function*() {
+      const error = yield* failure(JSON.stringify([{ ...fly, name: 3 }]))
+      assert.strictEqual(error.reason, "invalid")
+      assert.include(error.message, '[0]["name"]')
+    }))
+
+  it.effect("refuses addresses that aren't web pages, so a file can't bring a script link", () =>
+    Effect.gen(function*() {
+      const error = yield* failure(document([{ ...fly, statusUrl: "javascript:alert(1)" }]))
+      assert.strictEqual(error.reason, "invalid")
+      assert.include(error.message, "statusUrl")
+      assert.strictEqual(
+        (yield* failure(document([{ ...fly, probeUrl: "file:///etc/passwd" }]))).reason,
+        "invalid"
+      )
+    }))
+
+  it.effect("refuses an empty id", () =>
+    Effect.gen(function*() {
+      assert.strictEqual((yield* failure(document([{ ...fly, id: "" }]))).reason, "invalid")
+    }))
+
+  it.effect("refuses two providers with one id, when reading and when writing", () =>
+    Effect.gen(function*() {
+      const error = yield* failure(document([fly, { ...github, id: "fly-io" }]))
+      assert.strictEqual(error.reason, "invalid")
+      assert.include(error.message, 'Two providers share the id "fly-io"')
+      yield* Effect.flip(encodeProviderList([fly, fly]))
+    }))
+})
