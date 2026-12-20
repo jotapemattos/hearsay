@@ -118,7 +118,9 @@ export const platformRequestUrl = (statusUrl: string): string => {
 }
 
 // The request offered next to the refusal, for a page on no platform hearsay
-// reads. A blocked page is fixed by adding where it moves to, and an
-// unreachable one by being online: neither needs a new platform.
+// reads. A blocked page may be one too: a browser can't tell a page that
+// moves elsewhere from one on a platform that just doesn't let it read, so
+// it's offered after the advice to add where it moves to. An unreachable
+// page is fixed by being online.
 export const platformRequest = (error: UnreadableStatusPage | BlockedStatusPage | UnreachableStatusPage): string | null =>
-  error._tag === "UnreadableStatusPage" ? platformRequestUrl(error.url) : null
+  error._tag === "UnreachableStatusPage" ? null : platformRequestUrl(error.url)

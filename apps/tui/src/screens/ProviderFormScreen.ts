@@ -31,7 +31,7 @@ export const ProviderEditorMessage = UiSchema.TaggedEnum({
   SucceededSaveProvider: { provider: Provider },
   FailedSaveProvider: { message: Schema.String },
   // The status page isn't one hearsay can read: shown on its field, with
-  // a link to request its platform when it's on none hearsay knows.
+  // a link to request its platform when it may be on one hearsay doesn't know.
   RejectedStatusUrl: { message: Schema.String, request: Schema.NullOr(Schema.String) },
   RequestedCopyRequest: {},
   CopiedRequest: { status: Schema.Literals(["written", "sent", "unsupported", "failed"]) }

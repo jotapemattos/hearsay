@@ -14,10 +14,10 @@ describe("platformRequestUrl", () => {
 })
 
 describe("platformRequest", () => {
-  it("is offered only for a page on no platform hearsay reads", () => {
+  it("is offered for a page hearsay can't read, but not one it can't reach", () => {
     const url = "https://status.openbot.run"
     assert.strictEqual(platformRequest(new UnreadableStatusPage({ url })), platformRequestUrl(url))
-    assert.isNull(platformRequest(new BlockedStatusPage({ url })))
+    assert.strictEqual(platformRequest(new BlockedStatusPage({ url })), platformRequestUrl(url))
     assert.isNull(platformRequest(new UnreachableStatusPage({ url })))
   })
 })

@@ -104,15 +104,15 @@ describe("ProviderDialog", () => {
       assert.isNull(s.model.request)
     }))
 
-  it.effect("offers no request for a page that only blocks reading", () =>
+  it.effect("offers no request for a page it couldn't reach", () =>
     Effect.gen(function*() {
       const s = yield* Story.make(ProviderDialog, { provider: null, groups: ["work"] })
       s.send(ProviderDialogMessage.RequestedOpenProviderDialog())
-        .send(change("name", "Instatus"))
-        .send(change("statusUrl", "https://status.instatus.com"))
+        .send(change("name", "OpenBot"))
+        .send(change("statusUrl", "https://status.openbot.run"))
         .send(ProviderDialogMessage.SubmittedProviderForm())
         .expectExact(SaveProvider)
-      s.resolve(SaveProvider, ProviderDialogMessage.RejectedStatusUrl({ message: "This page answers…", request: null }))
+      s.resolve(SaveProvider, ProviderDialogMessage.RejectedStatusUrl({ message: "Couldn't reach this page…", request: null }))
       assert.isNull(s.model.request)
     }))
 
