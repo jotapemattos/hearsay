@@ -24,6 +24,13 @@
   --mono: "IBM Plex Mono", ui-monospace, monospace;
   --raised: 0 1px 2px rgb(0 0 0 / 0.04), 0 12px 32px rgb(0 0 0 / 0.06);
 
+  /* Motion. Things entering or answering a press use the strong ease-out:
+     they move at once and settle. Colour and hover changes use plain ease. */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --press: 160ms;
+  --hover: 150ms;
+
   color: var(--text);
   background: #ffffff;
   font: 14px/1.4 var(--sans);
@@ -146,13 +153,29 @@ body {
   border-radius: 6px;
   color: var(--text);
   text-decoration: none;
+  transition:
+    background-color var(--hover) ease,
+    box-shadow var(--hover) ease,
+    transform var(--press) var(--ease-out);
 }
 
-.sidebar__item:hover {
-  background: rgb(0 0 0 / 0.04);
+.sidebar__item:active {
+  transform: scale(0.98);
 }
 
-.sidebar__item--silent {
+@media (hover: hover) and (pointer: fine) {
+  .sidebar__item:hover {
+    background: rgb(0 0 0 / 0.04);
+  }
+}
+
+.sidebar__item:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+
+.sidebar__item--silent,
+.sidebar__item--silent:hover {
   background: var(--signal);
 }
 
@@ -204,6 +227,7 @@ body {
   height: 8px;
   border-radius: 50%;
   background: var(--loading);
+  transition: background-color 300ms ease;
 }
 
 .verdict-operational { --verdict: var(--ok); --verdict-soft: var(--ok-soft); }
@@ -280,6 +304,15 @@ body {
   background: var(--ink);
   cursor: pointer;
   white-space: nowrap;
+  transition:
+    transform var(--press) var(--ease-out),
+    background-color var(--hover) ease,
+    box-shadow var(--hover) ease,
+    opacity var(--hover) ease;
+}
+
+.button:active:not(:disabled) {
+  transform: scale(0.97);
 }
 
 .button:focus-visible {
@@ -311,6 +344,11 @@ a {
   border-radius: 6px;
   background: #ffffff;
   cursor: pointer;
+  transition: transform var(--press) var(--ease-out);
+}
+
+.retry:active:not(:disabled) {
+  transform: scale(0.97);
 }
 
 .retry:disabled {
@@ -437,6 +475,14 @@ a {
 
 .scoreboard .verdict-silent dd {
   color: var(--faint);
+}
+
+.scoreboard__cell {
+  transition: background-color 300ms ease;
+}
+
+.scoreboard dd {
+  transition: color 300ms ease;
 }
 
 .scoreboard__cell--lit {
@@ -572,6 +618,21 @@ a {
   color: var(--muted);
   background: transparent;
   cursor: pointer;
+  transition:
+    color var(--hover) ease,
+    background-color var(--hover) ease,
+    border-color var(--hover) ease,
+    transform var(--press) var(--ease-out);
+}
+
+.segmented button:active {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .segmented button[aria-pressed="false"]:hover {
+    color: var(--ink);
+  }
 }
 
 .segmented button[aria-pressed="true"] {
@@ -594,6 +655,17 @@ a {
 
 .board__row:last-child {
   border-bottom: 0;
+}
+
+/* A row that appears (the filter brought it back, or it was just added)
+   fades in rather than popping. */
+.board__rows > .board__row {
+  transition: opacity 220ms ease, transform 260ms var(--ease-out), background-color 300ms ease;
+
+  @starting-style {
+    opacity: 0;
+    transform: translateY(4px);
+  }
 }
 
 .board__row > * {
@@ -638,8 +710,15 @@ a {
   text-decoration: none;
 }
 
+.board__provider a {
+  text-decoration-color: transparent;
+  text-underline-offset: 3px;
+  transition: text-decoration-color var(--hover) ease;
+}
+
 .board__provider a:hover {
   text-decoration: underline;
+  text-decoration-color: currentColor;
 }
 
 .board__provider small {
@@ -703,6 +782,9 @@ a {
   border-radius: 999px;
   color: var(--verdict);
   background: var(--verdict-soft);
+  transition:
+    color 300ms ease,
+    background-color 300ms ease;
   font-size: 13px;
   font-weight: 600;
   line-height: 16px;
@@ -1028,6 +1110,7 @@ a {
   font-weight: 600;
   text-align: left;
   cursor: pointer;
+  transition: background-color var(--hover) ease;
 }
 
 .log__more:hover {
@@ -1147,7 +1230,7 @@ a {
   inset: 0;
   background: rgb(237 237 234 / 0.82);
   backdrop-filter: blur(2px);
-  transition: opacity 150ms;
+  transition: opacity 240ms var(--ease-out);
 }
 
 .viewport {
@@ -1166,7 +1249,9 @@ a {
   border-radius: 20px;
   background: #ffffff;
   box-shadow: 0 2px 4px rgb(0 0 0 / 0.06), 0 28px 64px rgb(0 0 0 / 0.18);
-  transition: opacity 150ms, transform 150ms;
+  transition:
+    opacity 200ms var(--ease-out),
+    transform 260ms var(--ease-out);
 }
 
 .popup--small {
@@ -1227,6 +1312,13 @@ a {
   color: #111111;
   background: transparent;
   cursor: pointer;
+  transition:
+    background-color var(--hover) ease,
+    transform var(--press) var(--ease-out);
+}
+
+.popup__close:active {
+  transform: scale(0.92);
 }
 
 .popup__close:hover {
@@ -1258,16 +1350,19 @@ a {
   opacity: 0;
 }
 
-.popup[data-starting-style],
-.popup[data-ending-style] {
-  transform: scale(0.98);
+/* Modals stay centred: they rise a touch and grow from 96%. */
+.popup[data-starting-style] {
+  transform: translateY(8px) scale(0.96);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .backdrop,
-  .popup {
-    transition: none;
-  }
+/* Leaving is quicker than arriving: the user already decided. */
+.popup[data-ending-style] {
+  transform: scale(0.98);
+  transition-duration: 140ms;
+}
+
+.backdrop[data-ending-style] {
+  transition-duration: 160ms;
 }
 
 .field {
@@ -1308,6 +1403,9 @@ a {
   font: inherit;
   font-size: 15px;
   line-height: 18px;
+  transition:
+    border-color var(--hover) ease,
+    outline-color var(--hover) ease;
 }
 
 .field input.mono {
@@ -1344,6 +1442,17 @@ a {
 
 .field__hint {
   color: var(--muted);
+}
+
+/* A check or an error under a field eases in instead of popping. */
+.field__error,
+.field__check {
+  transition: opacity 200ms ease, transform 240ms var(--ease-out);
+
+  @starting-style {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
 }
 
 .field__request a {
@@ -1390,6 +1499,14 @@ a {
   white-space: nowrap;
   text-overflow: ellipsis;
   cursor: pointer;
+  transition:
+    color var(--hover) ease,
+    background-color var(--hover) ease,
+    transform var(--press) var(--ease-out);
+}
+
+.choices__choice:active {
+  transform: scale(0.97);
 }
 
 .choices__choice:hover {
@@ -1425,4 +1542,44 @@ a {
 
 .button--dim {
   opacity: 0.3;
+}
+
+/* A new page eases in: a short fade and a few pixels of rise. Pages are
+   keyed by path, so this plays once per navigation and never on a poll. */
+.page > * {
+  animation: page-in 260ms var(--ease-out);
+}
+
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* Reduced motion: keep the fades and colour changes, drop the movement. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-property: opacity, color, background-color, border-color, box-shadow !important;
+  }
+
+  .page > * {
+    animation-name: fade-in;
+  }
+
+  .popup[data-starting-style],
+  .popup[data-ending-style],
+  .board__rows > .board__row,
+  .field__error,
+  .field__check {
+    transform: none;
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
 }
