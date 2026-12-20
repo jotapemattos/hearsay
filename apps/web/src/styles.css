@@ -71,6 +71,28 @@ a {
   color: inherit;
 }
 
+::selection {
+  color: var(--ink);
+  background: rgb(255 212 0 / 0.6);
+}
+
+/* One focus ring for anything focusable that doesn't draw its own. */
+:where(a, button, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
+}
+
 .mono {
   font-family: var(--mono);
 }
@@ -114,6 +136,24 @@ a {
   border-bottom: 1px solid var(--line);
   background: rgb(255 255 255 / 0.88);
   backdrop-filter: blur(8px);
+}
+
+/* Once the page scrolls under it, the top bar lifts off with a soft shadow.
+   Driven by the scroll position itself, so it costs no script and can't
+   lag behind. */
+@supports (animation-timeline: scroll()) {
+  .topbar {
+    animation: topbar-lift linear both;
+    animation-timeline: scroll(root);
+    animation-range: 0 96px;
+  }
+}
+
+@keyframes topbar-lift {
+  to {
+    background: rgb(255 255 255 / 0.8);
+    box-shadow: 0 10px 24px -18px rgb(0 0 0 / 0.35);
+  }
 }
 
 /* The top bar paints over the first band's squares, so it carries its own
@@ -282,6 +322,7 @@ a {
 
 .band__header {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-end;
   justify-content: space-between;
   gap: 16px;
@@ -294,23 +335,24 @@ a {
   min-width: 0;
 }
 
+/* A heading and its tag: the tag drops under the heading rather than
+   squeezing it to nothing. */
 .band__title {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 8px 12px;
   min-width: 0;
 }
 
 .band h2,
 .band h3 {
   margin: 0;
-  overflow: hidden;
   font-size: 24px;
   font-weight: 700;
   letter-spacing: -0.025em;
   line-height: 30px;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 
 /* "[ 02 ]  EXHIBIT A": the section's label, in mono caps. */
@@ -409,6 +451,23 @@ a {
   padding: 20px 12px;
   border-right: 1px solid var(--line);
   background: var(--paper);
+}
+
+/* The folders stay in view while a long board scrolls past them. */
+.sidebar > div {
+  position: sticky;
+  top: 84px;
+  max-height: calc(100vh - 104px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.sidebar__empty {
+  margin: 0;
+  padding: 0 10px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 18px;
 }
 
 .sidebar__section {
@@ -712,11 +771,12 @@ a {
   background: var(--verdict);
 }
 
-/* Dev-only dataset switch, out of the way in a corner. */
+/* Dev-only dataset switch, out of the way at the bottom centre. */
 .dev-toggle {
   position: fixed;
-  right: 16px;
+  left: 50%;
   bottom: 16px;
+  translate: -50% 0;
   z-index: 3;
   display: inline-flex;
   gap: 2px;
@@ -737,6 +797,7 @@ a {
   font-size: 11px;
   letter-spacing: 0.04em;
   text-transform: uppercase;
+  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -751,19 +812,51 @@ a {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  padding-block: 72px;
+  padding-block: 88px;
+  isolation: isolate;
 }
 
 .empty h2 {
-  margin: 0 0 8px;
-  font-size: 32px;
-  letter-spacing: -0.03em;
+  margin: 0 0 12px;
+  font-size: clamp(32px, 4vw, 44px);
+  letter-spacing: -0.04em;
+  line-height: 1.05;
 }
 
-.empty p {
-  max-width: 32rem;
-  margin: 0 0 24px;
-  color: var(--muted);
+/* The hero's graph paper, behind the empty page too. */
+.empty h2::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 45%;
+  z-index: -1;
+  background-image:
+    linear-gradient(var(--line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--line) 1px, transparent 1px);
+  background-size: 40px 40px;
+  background-position: right -1px top -1px;
+  mask-image: linear-gradient(to right, transparent, rgb(0 0 0 / 0.6));
+  pointer-events: none;
+}
+
+.empty p:not(.eyebrow) {
+  max-width: 34rem;
+  margin: 0 0 28px;
+  color: var(--body);
+  font-size: 16px;
+  line-height: 24px;
+}
+
+/* One way forward is the obvious one; adding by hand is the second. */
+.empty__actions .dialog-anchor .button {
+  color: var(--ink);
+  background: #ffffff;
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .empty__actions .dialog-anchor .button:hover:not(:disabled) {
+    background: var(--paper);
+  }
 }
 
 .empty__actions {
@@ -860,11 +953,19 @@ a {
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
-  transition: transform var(--press) var(--ease-out);
+  transition:
+    transform var(--press) var(--ease-out),
+    border-color var(--hover) ease;
 }
 
 .retry:active:not(:disabled) {
   transform: scale(0.97);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .retry:hover:not(:disabled) {
+    border-color: var(--ink);
+  }
 }
 
 .retry:disabled {
@@ -987,7 +1088,19 @@ a {
   font-weight: 700;
   letter-spacing: -0.04em;
   line-height: 60px;
-  transition: color 300ms ease;
+  /* Each value is keyed, so a new count arrives as a new element: it rises
+     out of a slight blur instead of swapping digits in place. */
+  transition:
+    color 300ms ease,
+    opacity 240ms ease,
+    transform 320ms var(--ease-out),
+    filter 240ms ease;
+
+  @starting-style {
+    opacity: 0;
+    transform: translateY(8px);
+    filter: blur(3px);
+  }
 }
 
 .scoreboard dt {
@@ -1101,15 +1214,37 @@ a {
   padding: 40px var(--inset) 24px;
 }
 
-/* A tab group: a recessed track, the picked tab raised out of it. */
+/* A tab group: a recessed track, the picked tab raised out of it. The
+   raised part is one shape that slides between equal tabs, so switching
+   reads as a move, and a quick second click retargets it mid-way. */
 .segmented {
-  display: flex;
+  position: relative;
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
   flex-shrink: 0;
   gap: 2px;
   padding: 3px;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: var(--paper);
+  isolation: isolate;
+}
+
+.segmented::before {
+  content: "";
+  position: absolute;
+  inset: 3px auto 3px 3px;
+  z-index: -1;
+  width: calc((100% - 8px) / 2);
+  border-radius: 6px;
+  background: #ffffff;
+  box-shadow: 0 0 0 1px var(--line), 0 1px 2px rgb(0 0 0 / 0.06);
+  transition: transform 260ms var(--ease-out);
+}
+
+.segmented:has(> :nth-child(2)[aria-pressed="true"])::before {
+  transform: translateX(calc(100% + 2px));
 }
 
 .segmented button {
@@ -1142,8 +1277,6 @@ a {
 
 .segmented button[aria-pressed="true"] {
   color: var(--ink);
-  background: #ffffff;
-  box-shadow: 0 0 0 1px var(--line), 0 1px 2px rgb(0 0 0 / 0.06);
 }
 
 /* The board's columns: fixed widths for the numbers and the bars, so they
@@ -1177,10 +1310,46 @@ a {
   }
 }
 
+/* The whole row opens the provider: the name's link stretches over it.
+   What carries its own tooltip or action sits above the stretch. */
+.board__rows > .board__row {
+  position: relative;
+}
+
+.board__provider a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.board__provider a:focus-visible {
+  outline: 0;
+}
+
+.board__rows > .board__row:has(.board__provider a:focus-visible) {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+
+.board__claim,
+.board__see > [title],
+.retry {
+  position: relative;
+  z-index: 1;
+}
+
 @media (hover: hover) and (pointer: fine) {
   .board__rows > .board__row:hover {
-    background: #fbfbf9;
+    background: #fafaf7;
   }
+
+  .board__rows > .board__row:hover .board__provider a {
+    text-decoration-color: currentColor;
+  }
+}
+
+.board__rows > .board__row:active {
+  background: #f4f4f0;
 }
 
 .board__columns {
@@ -1224,10 +1393,6 @@ a {
   text-decoration-color: transparent;
   text-underline-offset: 3px;
   transition: text-decoration-color var(--hover) ease;
-}
-
-.board__provider a:hover {
-  text-decoration-color: currentColor;
 }
 
 .board__provider small {
@@ -1278,9 +1443,22 @@ a {
   background: #fffbe0;
 }
 
+.board__rows > .row--silent:active {
+  background: #fff6c2;
+}
+
 @media (max-width: 1180px) {
+  /* Narrower bars give the claim back some room. */
   .board__row {
-    grid-template-columns: 160px minmax(0, 1fr) 196px 70px;
+    grid-template-columns: 160px minmax(0, 1fr) 138px 64px;
+  }
+
+  .probe-bars {
+    gap: 2px;
+  }
+
+  .probe-bars__bar {
+    flex-basis: 5px;
   }
 
   .board__row > :nth-child(n + 5) {
@@ -1315,17 +1493,28 @@ a {
   height: 6px;
 }
 
+/* The bars wipe in from the left the first time a row has probes, oldest
+   first, as time runs; later probes morph the bars' heights in place. */
 .probe-bars {
   display: flex;
   align-items: flex-end;
   gap: 3px;
   height: 24px;
+  clip-path: inset(0);
+  transition: clip-path 480ms var(--ease-out);
+
+  @starting-style {
+    clip-path: inset(0 100% 0 0);
+  }
 }
 
 .probe-bars__bar {
   flex: 0 0 7px;
   border-radius: 1px;
   background: var(--ink);
+  transition:
+    height 320ms var(--ease-out),
+    background-color 300ms ease;
 }
 
 .probe-bars__bar--slow {
@@ -1374,26 +1563,33 @@ a {
   transition: color var(--hover) ease;
 }
 
-.crumbs a:hover {
-  color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+  .crumbs a:hover {
+    color: var(--ink);
+  }
 }
 
+/* A name is how the page is recognised, so it wraps (up to three lines)
+   instead of losing its end; the pill follows it or drops under it. */
 .detail__title {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 16px;
+  gap: 10px 16px;
   min-width: 0;
 }
 
 .band .detail__name {
+  display: -webkit-box;
   margin: 0;
   overflow: hidden;
-  font-size: clamp(40px, 5vw, 60px);
+  font-size: clamp(36px, 5vw, 60px);
   font-weight: 700;
   letter-spacing: -0.045em;
   line-height: 1.05;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
 }
 
 .pill--large {
@@ -1417,11 +1613,16 @@ a {
 }
 
 .detail__meta a {
-  text-decoration: none;
+  text-decoration-line: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 3px;
+  transition: text-decoration-color var(--hover) ease;
 }
 
-.detail__meta a:hover {
-  text-decoration: underline;
+@media (hover: hover) and (pointer: fine) {
+  .detail__meta a:hover {
+    text-decoration-color: currentColor;
+  }
 }
 
 .detail__actions {
@@ -1444,7 +1645,8 @@ a {
 
 .legend {
   display: flex;
-  gap: 16px;
+  flex-wrap: wrap;
+  gap: 6px 16px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -1460,6 +1662,7 @@ a {
   display: flex;
   align-items: center;
   gap: 6px;
+  white-space: nowrap;
 }
 
 .legend__swatch {
@@ -1499,6 +1702,22 @@ a {
   transition: background-color 300ms ease;
 }
 
+/* On arrival the two timelines draw in from the left, the claim a beat
+   before the evidence, so the page reads as time passing. */
+.timeline__row .bars:not(.bars__axis) {
+  animation: draw-in 560ms var(--ease-out) 80ms backwards;
+}
+
+.timeline__row + .timeline__row .bars:not(.bars__axis) {
+  animation-delay: 160ms;
+}
+
+@keyframes draw-in {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+}
+
 .bars__bar--empty,
 .bars__bar--unknown {
   background: var(--paper);
@@ -1524,6 +1743,12 @@ a {
   font-size: 11px;
   line-height: 16px;
   white-space: nowrap;
+}
+
+/* The newest time ends at the last bar's edge instead of running past the
+   frame. */
+.bars__axis > :last-child {
+  justify-self: end;
 }
 
 /* Probe log and what they've posted: two cells side by side in one band. */
@@ -1660,8 +1885,19 @@ a {
   transition: background-color var(--hover) ease;
 }
 
-.log__more:hover {
-  background: var(--paper);
+@media (hover: hover) and (pointer: fine) {
+  .log__more:hover {
+    background: var(--paper);
+  }
+}
+
+/* Rows the log opens up ease in, rather than the table jumping long. */
+.log tr {
+  transition: opacity 240ms ease;
+
+  @starting-style {
+    opacity: 0;
+  }
 }
 
 .posted__body {
@@ -1775,11 +2011,14 @@ a {
   transition: opacity 240ms var(--ease-out);
 }
 
+/* One column no wider than the screen, so a long unbreakable value inside
+   the dialog (a group name) can't size it past the edge. */
 .viewport {
   position: fixed;
   inset: 0;
   z-index: 4;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   place-items: center;
   padding: 24px;
   overflow-y: auto;
@@ -1864,8 +2103,10 @@ a {
   transform: scale(0.92);
 }
 
-.popup__close:hover {
-  background: var(--paper);
+@media (hover: hover) and (pointer: fine) {
+  .popup__close:hover {
+    background: var(--paper);
+  }
 }
 
 .popup__fields {
@@ -2056,8 +2297,11 @@ a {
   transform: scale(0.97);
 }
 
-.choices__choice:hover {
-  background: #ffffff;
+@media (hover: hover) and (pointer: fine) {
+  .choices__choice[aria-checked="false"]:hover {
+    color: var(--ink);
+    background: #ffffff;
+  }
 }
 
 .choices__choice[aria-checked="true"] {
@@ -2079,9 +2323,28 @@ a {
 }
 
 /* A new page eases in: a short fade and a few pixels of rise. Pages are
-   keyed by path, so this plays once per navigation and never on a poll. */
-.page > * {
-  animation: page-in 260ms var(--ease-out);
+   keyed by path, so this plays once per navigation and never on a poll.
+   A page made of bands brings them in one after another, top down, with
+   shrinking gaps so the last arrives soon after the first. */
+.page > :not(.dashboard, .detail),
+.dashboard > *,
+.detail > * {
+  animation: page-in 320ms var(--ease-out) backwards;
+}
+
+.dashboard > :nth-child(2),
+.detail > :nth-child(2) {
+  animation-delay: 45ms;
+}
+
+.dashboard > :nth-child(3),
+.detail > :nth-child(3) {
+  animation-delay: 80ms;
+}
+
+.dashboard > :nth-child(n + 4),
+.detail > :nth-child(n + 4) {
+  animation-delay: 105ms;
 }
 
 @keyframes page-in {
@@ -2099,12 +2362,15 @@ a {
     transition-property: opacity, color, background-color, border-color, box-shadow !important;
   }
 
-  .page > * {
+  .page > :not(.dashboard, .detail),
+  .dashboard > *,
+  .detail > * {
     animation-name: fade-in;
   }
 
   .skeleton,
-  .live-dot::after {
+  .live-dot::after,
+  .timeline__row .bars {
     animation: none;
   }
 
@@ -2113,8 +2379,14 @@ a {
   .sidebar__entry,
   .board__rows > .board__row,
   .field__error,
-  .field__check {
+  .field__check,
+  .scoreboard dd {
     transform: none;
+    filter: none;
+  }
+
+  .probe-bars {
+    clip-path: none;
   }
 
   .sidebar__folder-body {
@@ -2138,7 +2410,64 @@ a {
   }
 }
 
+@media (max-width: 1180px) {
+  .posted__body {
+    padding-inline: var(--inset);
+  }
+
+  .cell__header {
+    padding-right: var(--inset);
+  }
+}
+
+@media (max-width: 900px) {
+  .sidebar > div {
+    position: static;
+    max-height: none;
+    overflow: visible;
+  }
+}
+
 @media (max-width: 640px) {
+  .viewport {
+    padding: 12px;
+  }
+
+  .popup {
+    padding: 24px 20px;
+  }
+
+  .popup--form {
+    padding: 0;
+  }
+
+  .popup__header {
+    padding: 24px 20px 20px;
+  }
+
+  .popup__fields {
+    padding: 0 20px 24px;
+  }
+
+  .popup__footer {
+    flex-wrap: wrap;
+    padding: 14px 20px;
+  }
+
+  .popup__footer .form__problem:empty {
+    display: none;
+  }
+
+  .popup__footer .form__actions {
+    margin-left: auto;
+  }
+
+  /* Every fifth slot is labelled; on a phone the one before the newest
+     would collide with it. */
+  .bars__axis > :nth-child(16) {
+    visibility: hidden;
+  }
+
   .board__row {
     grid-template-columns: minmax(0, 1fr) auto;
   }

@@ -202,21 +202,23 @@ export const Sidebar = Html.component({
     // group column reads.
     const groups = Array.dedupe(providers.map((provider) => provider.group))
     return h.nav.class("sidebar").attr("aria-label", "Providers").children(
-      providers.length > 0 &&
+      AsyncResult.isSuccess(h.queries.providers) &&
         h.div.children(
           h.h2.class("sidebar__title").children("Providers"),
-          h.ul.class("sidebar__section").children(
-            groups.map((group) =>
-              SidebarFolder(h, {
-                key: group,
-                props: {
-                  group,
-                  providers: providers.filter((provider) => provider.group === group),
-                  current: h.props.current
-                }
-              })
+          providers.length === 0
+            ? h.p.class("sidebar__empty").children("None yet. Each one you add is filed into a folder here.")
+            : h.ul.class("sidebar__section").children(
+              groups.map((group) =>
+                SidebarFolder(h, {
+                  key: group,
+                  props: {
+                    group,
+                    providers: providers.filter((provider) => provider.group === group),
+                    current: h.props.current
+                  }
+                })
+              )
             )
-          )
         )
     )
   }
