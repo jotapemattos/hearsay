@@ -7,12 +7,19 @@ import { Provider, WebUrl } from "./Provider.ts"
 // which shape it has, so a later shape can still read this one.
 export const providerListFormat = "hearsay/providers"
 
+// An id as \`newProviderId\` makes them: lowercase words joined by dashes.
+// Ids are a path segment of the provider's page, and the router refuses to
+// print some segments, such as "." and "..".
+const ProviderId = Schema.String.check(
+  Schema.isPattern(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, { expected: "an id of lowercase letters, digits and dashes" })
+)
+
 // A saved or imported provider. Stricter than `Provider` on what reaches
 // the page: ids appear in URLs and status pages become links, so a file
-// can't bring an empty id or a `javascript:` address.
+// can't bring an id the router can't print or a `javascript:` address.
 const SavedProvider = Schema.Struct({
   ...Provider.fields,
-  id: Schema.NonEmptyString,
+  id: ProviderId,
   statusUrl: WebUrl,
   probeUrl: Schema.optionalKey(WebUrl)
 })

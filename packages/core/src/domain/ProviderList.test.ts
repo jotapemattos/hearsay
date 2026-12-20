@@ -83,9 +83,15 @@ describe("ProviderList", () => {
       )
     }))
 
-  it.effect("refuses an empty id", () =>
+  it.effect("refuses ids that aren't a plain path segment, which the router can't print", () =>
     Effect.gen(function*() {
-      assert.strictEqual((yield* failure(document([{ ...fly, id: "" }]))).reason, "invalid")
+      for (const id of ["", ".", "..", "a/b", "Fly IO", "-fly", "fly?x=1"]) {
+        const error = yield* failure(document([{ ...fly, id }]))
+        assert.strictEqual(error.reason, "invalid", id)
+        assert.include(error.message, '["id"]', id)
+      }
+      yield* Effect.flip(encodeProviderList([{ ...fly, id: ".." }]))
+      assert.deepStrictEqual(yield* decodeProviderList(document([{ ...fly, id: "fly-io-2" }])), [{ ...fly, id: "fly-io-2" }])
     }))
 
   it.effect("refuses two providers with one id, when reading and when writing", () =>
