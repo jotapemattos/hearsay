@@ -104,3 +104,21 @@ export const statusUrlProblem = (error: UnreadableStatusPage | BlockedStatusPage
       "This page answers, but won't let hearsay read it. If it moves you to another address, add that one.",
     UnreachableStatusPage: () => "Couldn't reach this page to check it. Try again once you're online."
   })
+
+const repository = "https://github.com/jotapemattos/hearsay"
+
+// A new issue asking hearsay to read pages like this one, from the repo's
+// platform-request template with the page's address filled in. The person
+// still reads it and submits it on GitHub: nothing is sent from here.
+export const platformRequestUrl = (statusUrl: string): string => {
+  const host = URL.canParse(statusUrl) ? new URL(statusUrl).host : statusUrl
+  const params = { template: "platform-request.yml", title: `Read status pages like ${host}`, url: statusUrl }
+  const query = Object.entries(params).map(([name, value]) => `${name}=${encodeURIComponent(value)}`).join("&")
+  return `${repository}/issues/new?${query}`
+}
+
+// The request offered next to the refusal, for a page on no platform hearsay
+// reads. A blocked page is fixed by adding where it moves to, and an
+// unreachable one by being online: neither needs a new platform.
+export const platformRequest = (error: UnreadableStatusPage | BlockedStatusPage | UnreachableStatusPage): string | null =>
+  error._tag === "UnreadableStatusPage" ? platformRequestUrl(error.url) : null
