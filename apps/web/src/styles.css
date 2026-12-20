@@ -144,6 +144,177 @@ body {
   line-height: 16px;
 }
 
+/* Folders: one per group. The toggle is the folder's row; its body
+   grows from nothing to its content's height on a grid track, so no height
+   is measured. */
+.sidebar__folder {
+  display: flex;
+  flex-direction: column;
+}
+
+.sidebar__folder + .sidebar__folder {
+  margin-top: 2px;
+}
+
+.sidebar__folder-toggle {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  min-width: 0;
+  padding: 7px 10px 7px 8px;
+  border: 0;
+  border-radius: 6px;
+  color: var(--ink);
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color var(--hover) ease,
+    transform var(--press) var(--ease-out);
+}
+
+.sidebar__folder-toggle:active {
+  transform: scale(0.98);
+}
+
+/* A closed folder holding the open page says so, faintly. */
+.sidebar__folder-toggle--current {
+  background: #ffffff;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.sidebar__chevron {
+  flex-shrink: 0;
+  color: var(--muted);
+  transition: transform 200ms var(--ease-out);
+}
+
+.sidebar__folder-icon {
+  flex-shrink: 0;
+  margin-left: -2px;
+  color: var(--soft);
+}
+
+.sidebar__folder--open .sidebar__chevron {
+  transform: rotate(90deg);
+}
+
+.sidebar__folder-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* The dots and the count share one cell and crossfade. */
+.sidebar__folder-aside {
+  display: grid;
+  flex-shrink: 0;
+  justify-items: end;
+  align-items: center;
+}
+
+.sidebar__folder-dots,
+.sidebar__folder-count {
+  grid-area: 1 / 1;
+  transition:
+    opacity 180ms ease,
+    transform 200ms var(--ease-out);
+}
+
+.sidebar__folder-dots {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.sidebar__folder-more {
+  margin-left: 2px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 12px;
+}
+
+.sidebar__folder-count {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  opacity: 0;
+  transform: scale(0.9);
+}
+
+.sidebar__folder--open .sidebar__folder-dots {
+  opacity: 0;
+  transform: scale(0.9);
+}
+
+.sidebar__folder--open .sidebar__folder-count {
+  opacity: 1;
+  transform: none;
+}
+
+/* A silent outage inside a closed folder stands out: its dot is the
+   signal yellow, rimmed in ink. */
+.sidebar__folder-dots .verdict-silent {
+  width: 8px;
+  height: 8px;
+  background: var(--signal);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+
+.sidebar__folder-body {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 240ms var(--ease-out);
+}
+
+.sidebar__folder--open .sidebar__folder-body {
+  grid-template-rows: 1fr;
+}
+
+.sidebar__folder-clip {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.sidebar__folder-items {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  /* The items sit indented under the folder, on a faint guide line. */
+  margin: 2px 0 4px 14px;
+  padding: 0 0 0 8px;
+  border-left: 1px solid var(--line);
+  list-style: none;
+}
+
+/* Items slide in a few pixels, one after another, as the folder opens.
+   Closing is quicker and all at once: the folder is getting out of the
+   way. */
+.sidebar__entry {
+  opacity: 0;
+  transform: translateY(-4px);
+  transition:
+    opacity 120ms ease,
+    transform 120ms var(--ease-out);
+}
+
+.sidebar__folder--open .sidebar__entry {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 220ms ease,
+    transform 260ms var(--ease-out);
+  transition-delay: calc(min(var(--i, 0), 8) * 30ms + 40ms);
+}
+
 .sidebar__item {
   display: flex;
   align-items: center;
@@ -164,12 +335,18 @@ body {
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .sidebar__item:hover {
+  .sidebar__item:hover,
+  .sidebar__folder-toggle:hover {
     background: rgb(0 0 0 / 0.04);
+  }
+
+  .sidebar__folder-toggle--current:hover {
+    background: #ffffff;
   }
 }
 
-.sidebar__item:focus-visible {
+.sidebar__item:focus-visible,
+.sidebar__folder-toggle:focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: -2px;
 }
@@ -228,6 +405,11 @@ body {
   border-radius: 50%;
   background: var(--loading);
   transition: background-color 300ms ease;
+}
+
+.dot--small {
+  width: 6px;
+  height: 6px;
 }
 
 .verdict-operational { --verdict: var(--ok); --verdict-soft: var(--ok-soft); }
@@ -1571,10 +1753,15 @@ a {
 
   .popup[data-starting-style],
   .popup[data-ending-style],
+  .sidebar__entry,
   .board__rows > .board__row,
   .field__error,
   .field__check {
     transform: none;
+  }
+
+  .sidebar__folder-body {
+    transition: none;
   }
 }
 
