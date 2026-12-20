@@ -2,7 +2,6 @@ import { ProviderDialog } from "#components/ProviderDialog"
 import { ProviderRow, RowSkeleton } from "#components/ProviderRow"
 import { Exhibit } from "#components/Exhibit"
 import { Eyebrow } from "#components/Eyebrow"
-import { Sidebar } from "#components/Sidebar"
 import { type Provider, ProvidersTag, type ProviderStoreError, statusPageOf } from "@hearsay/core/domain/Provider"
 import { latestReport, looksLikeItsMe } from "@hearsay/core/domain/Signals"
 import { summarize, verdictOf } from "@hearsay/core/summary"
@@ -168,34 +167,25 @@ export const DashboardPage = Html.component({
               h.div.class("hero__text").children(
                 Eyebrow(h, 1, "The verdict"),
                 h.h1.class("hero__title").children("Is it ", h.span.class(itsMe && "hero__me").children("me"), ", or", h.br, "is it ", h.span.class("hero__them").children("them?")),
-                h.p.class("hero__answer").attr("role", "status").children(headline(summaries, itsMe)),
-                h.dl.class("scoreboard").children(
-                  ([
-                    ["operational", "operational", ["operational"]],
-                    ["degraded", "with issues", ["degraded", "outage", "maintenance", "unreachable"]],
-                    ["silent", "silent outage", ["silent"]]
-                  ] as const).map(([verdict, label, wanted]) => {
-                    const value = tally(wanted)
-                    return h.div.key(verdict)
-                      .class("scoreboard__cell", `verdict-${verdict}`, verdict === "silent" && value > 0 && "scoreboard__cell--lit")
-                      .children(
-                        h.dt.key("label").children(label),
-                        // Keyed by the count, so a new count is a new element
-                        // that eases in.
-                        h.dd.key(`${value}`).children(integerOrMissing(value))
-                      )
-                  })
-                )
+                h.p.class("hero__answer").attr("role", "status").children(headline(summaries, itsMe))
               ),
-              // Who is in the room, filed by group, beside the verdict.
-              h.div.class("hero__room").children(
-                Sidebar(h, { props: { current: null } }),
-                h.ul.class("room__legend").attr("aria-hidden", "true").children(
-                  ([["operational", "fine"], ["degraded", "trouble"], ["outage", "down"], ["silent", "silent"]] as const)
-                    .map(([verdict, label]) =>
-                      h.li.key(verdict).children(h.span.class("dot", "dot--small", `verdict-${verdict}`), label)
+              // The count beside the verdict, one line per kind of answer.
+              h.dl.class("scoreboard").children(
+                ([
+                  ["operational", "operational", ["operational"]],
+                  ["degraded", "with issues", ["degraded", "outage", "maintenance", "unreachable"]],
+                  ["silent", "silent outage", ["silent"]]
+                ] as const).map(([verdict, label, wanted]) => {
+                  const value = tally(wanted)
+                  return h.div.key(verdict)
+                    .class("scoreboard__cell", `verdict-${verdict}`, verdict === "silent" && value > 0 && "scoreboard__cell--lit")
+                    .children(
+                      h.dt.key("label").children(label),
+                      // Keyed by the count, so a new count is a new element
+                      // that eases in.
+                      h.dd.key(`${value}`).children(integerOrMissing(value))
                     )
-                )
+                })
               )
             ),
             exhibit !== undefined && Exhibit(h, exhibit.provider, exhibit.status, exhibit.observed),
