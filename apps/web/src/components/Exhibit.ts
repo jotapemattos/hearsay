@@ -5,6 +5,7 @@ import { host } from "@hearsay/core/format"
 import { type Evidence, outageSince, shortTimeLabel, theySay, weSee } from "@hearsay/core/testimony"
 import type { Html } from "effect/ui/html"
 import { AppRoute } from "../routes.ts"
+import { Eyebrow } from "./Eyebrow.ts"
 
 // The claim and the evidence side by side, as two speech bubbles: what the
 // status page says, and what our probes saw. The evidence turns yellow when
@@ -44,11 +45,14 @@ export const probeLabel = (url: string): string => {
 // The provider whose page is green while our probes fail, put on the stand.
 export const Exhibit = <M>(h: Html.H<M>, provider: Provider, status: ReportedStatus, observed: ObservedStatus) => {
   const since = outageSince(observed)
-  return h.section.class("card", "exhibit").attr("aria-labelledby", h.id("exhibit")).children(
-    h.header.class("card__header", "card__header--flush").children(
-      h.div.class("card__title").children(
-        h.h2.attr("id", h.id("exhibit")).children(`Exhibit A: ${provider.name}`),
-        h.span.class("tag").children(`Silent outage${since === undefined ? "" : ` · since ${shortTimeLabel(since)}`}`)
+  return h.section.class("band", "exhibit").attr("aria-labelledby", h.id("exhibit")).children(
+    h.header.class("band__header").children(
+      h.div.class("band__heading").children(
+        Eyebrow(h, 2, "On the stand"),
+        h.div.class("band__title").children(
+          h.h2.attr("id", h.id("exhibit")).children(`Exhibit A: ${provider.name}`),
+          h.span.class("tag").children(`Silent outage${since === undefined ? "" : ` · since ${shortTimeLabel(since)}`}`)
+        )
       ),
       h.a.class("link-arrow").attr("href", AppRoute.Provider.href({ params: { id: provider.id } }))
         .attr("aria-label", `Open ${provider.name}'s case`)

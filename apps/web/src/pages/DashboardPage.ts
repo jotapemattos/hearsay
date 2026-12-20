@@ -1,6 +1,7 @@
 import { ProviderDialog } from "#components/ProviderDialog"
 import { ProviderRow, RowSkeleton } from "#components/ProviderRow"
 import { Exhibit } from "#components/Exhibit"
+import { Eyebrow } from "#components/Eyebrow"
 import { type Provider, ProvidersTag, type ProviderStoreError, statusPageOf } from "@hearsay/core/domain/Provider"
 import { latestReport, looksLikeItsMe } from "@hearsay/core/domain/Signals"
 import { summarize, verdictOf } from "@hearsay/core/summary"
@@ -123,13 +124,13 @@ export const DashboardPage = Html.component({
 
     return AsyncResult.match(h.queries.providers, {
       onInitial: () =>
-        h.section.class("card", "board").children(
+        h.section.class("band", "board").children(
           h.ul.class("board__rows").children(RowSkeleton(h), RowSkeleton(h), RowSkeleton(h))
         ),
       // Most likely the saved list no longer decodes. Starting over writes
       // the defaults without reading it.
       onFailure: ({ cause }) =>
-        h.section.class("empty").children(
+        h.section.class("band", "empty").children(
           h.h2("The provider list couldn't be loaded"),
           h.p.attr("role", "alert").children(
             Cause.findErrorOption(cause).pipe(
@@ -144,7 +145,7 @@ export const DashboardPage = Html.component({
         ),
       onSuccess: ({ value: providers }) =>
         providers.length === 0
-          ? h.section.class("empty").children(
+          ? h.section.class("band", "empty").children(
             h.h2("Nothing to compare yet"),
             h.p(
               "hearsay puts what a status page claims next to what your own probes see. ",
@@ -160,12 +161,14 @@ export const DashboardPage = Html.component({
             model.problem !== null && h.p.class("form__problem").attr("role", "alert").children(model.problem)
           )
           : h.div.class("dashboard").children(
-            h.section.class("hero").children(
+            h.section.class("band", "hero").children(
               h.div.class("hero__text").children(
+                Eyebrow(h, 1, "The verdict"),
                 h.h1.class("hero__title").children("Is it ", h.span.class(itsMe && "hero__me").children("me"), ", or", h.br, "is it ", h.span.class("hero__them").children("them?")),
                 h.p.class("hero__answer").attr("role", "status").children(headline(summaries, itsMe))
-              ),
-              h.dl.class("scoreboard").children(
+              )
+            ),
+            h.dl.class("scoreboard").children(
                 h.div.class("scoreboard__cell", "verdict-operational").children(
                   h.dt("operational"),
                   h.dd(String(tally(["operational"])))
@@ -179,12 +182,14 @@ export const DashboardPage = Html.component({
                     h.dt("silent outage"),
                     h.dd(String(tally(["silent"])))
                   )
-              )
             ),
             exhibit !== undefined && Exhibit(h, exhibit.provider, exhibit.status, exhibit.observed),
-            h.section.class("card", "board").attr("aria-labelledby", h.id("board")).children(
-              h.header.class("card__header").children(
-                h.h2.attr("id", h.id("board")).children(exhibit === undefined ? "The room" : "The rest of the room"),
+            h.section.class("band", "board").attr("aria-labelledby", h.id("board")).children(
+              h.header.class("board__header").children(
+                h.div.class("band__heading").children(
+                  Eyebrow(h, exhibit === undefined ? 2 : 3, "Everyone"),
+                  h.h2.attr("id", h.id("board")).children(exhibit === undefined ? "The room" : "The rest of the room")
+                ),
                 h.div.class("segmented").attrs({ role: "group", "aria-label": "Show" }).children(
                   ([["all", "All"], ["issues", "Issues only"]] as const).map(([filter, label]) =>
                     h.button.key(filter)

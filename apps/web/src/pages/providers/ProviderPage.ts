@@ -1,6 +1,7 @@
 import { probeLabel, Testimony } from "#components/Exhibit"
 import { ProviderDialog } from "#components/ProviderDialog"
 import { RemoveProviderDialog } from "#components/RemoveProviderDialog"
+import { Eyebrow } from "#components/Eyebrow"
 import { type Bar, TimelineAxis, TimelineBars } from "#components/TimelineBars"
 import {
   count,
@@ -113,13 +114,19 @@ export const ProviderPage = Html.component({
         rest.map((crumb) => h.span.key(crumb).children(` / ${crumb}`))
       )
     if (AsyncResult.isInitial(h.queries.providers)) {
-      return h.article.class("detail").children(crumbs(), h.p.class("muted").children("Loading…"))
+      return h.article.class("detail").children(
+        h.header.class("band", "detail__header").children(crumbs(), h.p.class("muted").children("Loading…"))
+      )
     }
     if (provider === undefined) {
       return h.article.class("detail").children(
-        crumbs(),
-        h.h2.class("detail__name").children("No such provider"),
-        h.p.class("muted").children(`Nothing is listed as “${h.props.id}”.`)
+        h.header.class("band", "detail__header").children(
+          h.div.class("detail__heading").children(
+            crumbs(),
+            h.h2.class("detail__name").children("No such provider"),
+            h.p.class("muted").children(`Nothing is listed as “${h.props.id}”.`)
+          )
+        )
       )
     }
 
@@ -139,7 +146,7 @@ export const ProviderPage = Html.component({
       : `${fetchErrorLabel(report.error, "status page")}.`
 
     return h.article.class("detail").children(
-      h.header.class("detail__header").children(
+      h.header.class("band", "detail__header").children(
         h.div.class("detail__heading").children(
           crumbs(provider.group),
           h.div.class("detail__title").children(
@@ -174,14 +181,17 @@ export const ProviderPage = Html.component({
           })
         )
       ),
-      h.section.class("card", "exhibit").attr("aria-labelledby", h.id("claim")).children(
-        h.header.class("card__header", "card__header--flush").children(
-          h.div.class("card__title").children(
-            h.h3.attr("id", h.id("claim")).children("The claim vs. the evidence"),
-            summary.silent &&
-              h.span.class("tag").children(
-                since === undefined ? "They disagree" : `They disagree since ${shortTimeLabel(since)}`
-              )
+      h.section.class("band", "exhibit").attr("aria-labelledby", h.id("claim")).children(
+        h.header.class("band__header").children(
+          h.div.class("band__heading").children(
+            Eyebrow(h, 1, "Testimony"),
+            h.div.class("band__title").children(
+              h.h3.attr("id", h.id("claim")).children("The claim vs. the evidence"),
+              summary.silent &&
+                h.span.class("tag").children(
+                  since === undefined ? "They disagree" : `They disagree since ${shortTimeLabel(since)}`
+                )
+            )
           )
         ),
         Testimony(h, {
@@ -191,9 +201,12 @@ export const ProviderPage = Html.component({
           alarm: summary.silent
         })
       ),
-      h.section.class("card", "timeline").attr("aria-labelledby", h.id("timeline")).children(
-        h.header.class("card__header", "card__header--flush").children(
-          h.h3.attr("id", h.id("timeline")).children(`Last ${count(observed.probes.length || reported.samples.length, "check")}`),
+      h.section.class("band", "timeline").attr("aria-labelledby", h.id("timeline")).children(
+        h.header.class("band__header").children(
+          h.div.class("band__heading").children(
+            Eyebrow(h, 2, "Timeline"),
+            h.h3.attr("id", h.id("timeline")).children(`Last ${count(observed.probes.length || reported.samples.length, "check")}`)
+          ),
           h.ul.class("legend").attr("aria-label", "Legend").children(
             h.li.children(h.span.class("legend__swatch", "bars__bar--ok"), "ok"),
             h.li.children(h.span.class("legend__swatch", "bars__bar--slow"), `slow > ${intervalLabel(Duration.millis(slowLatencyMillis))}`),
@@ -224,14 +237,17 @@ export const ProviderPage = Html.component({
           )
         )
       ),
-      h.div.class("detail__split").children(
-        probed && h.section.class("card", "probe-log").attr("aria-labelledby", h.id("log")).children(
-          h.header.class("card__header").children(
-            h.h3.attr("id", h.id("log")).children("Probe log"),
+      h.div.class("band", "detail__split").children(
+        probed && h.section.class("cell", "probe-log").attr("aria-labelledby", h.id("log")).children(
+          h.header.class("cell__header").children(
+            h.div.class("band__heading").children(
+              Eyebrow(h, 3, "Our probes"),
+              h.h3.attr("id", h.id("log")).children("Probe log")
+            ),
             h.span.class("muted").children("newest first")
           ),
           observed.probes.length === 0
-            ? h.p.class("card__empty").children("No probes yet.")
+            ? h.p.class("cell__empty").children("No probes yet.")
             : h.table.class("log").children(
               h.thead.class("visually-hidden").children(h.tr(h.th("Time"), h.th("Result"), h.th("Detail"))),
               h.tbody(
@@ -251,8 +267,13 @@ export const ProviderPage = Html.component({
               .on("click", ProviderPageMessage.ToggledProbeLog())
               .children(model.allProbes ? "Show fewer" : `Show all ${observed.probes.length}`)
         ),
-        h.section.class("card", "posted").attr("aria-labelledby", h.id("posted")).children(
-          h.header.class("card__header").children(h.h3.attr("id", h.id("posted")).children("What they've posted")),
+        h.section.class("cell", "posted").attr("aria-labelledby", h.id("posted")).children(
+          h.header.class("cell__header").children(
+            h.div.class("band__heading").children(
+              Eyebrow(h, probed ? 4 : 3, "Their page"),
+              h.h3.attr("id", h.id("posted")).children("What they've posted")
+            )
+          ),
           report?._tag === "Reported"
             ? h.div.class("posted__body").children(
               h.dl.class("posted__stats").children(
@@ -289,7 +310,7 @@ export const ProviderPage = Html.component({
                     )
                 )
             )
-            : h.p.class("card__empty").children(report === undefined ? "Not read yet." : claim)
+            : h.p.class("cell__empty").children(report === undefined ? "Not read yet." : claim)
         )
       )
     )

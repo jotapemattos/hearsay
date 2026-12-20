@@ -5,6 +5,8 @@ import { Sidebar } from "#components/Sidebar"
 import { Dataset } from "@hearsay/core/datasets/Dataset"
 import { ListProviders } from "@hearsay/core/queries/ListProviders"
 import { workspaceLayer } from "@hearsay/core/workspace"
+import { count, intervalLabel } from "@hearsay/core/format"
+import { probeInterval } from "@hearsay/core/queries/WatchProbes"
 import { Array, Layer, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { Component } from "effect/ui"
@@ -29,9 +31,19 @@ const WorkspaceNoDeps = Html.component({
     const providers = AsyncResult.isSuccess(h.queries.providers) ? h.queries.providers.value : []
     const current = h.props.route._tag === "Provider" ? h.props.route.params.id : null
     return h.div.class("shell").children(
+      // The top bar shares the body's columns: the logo sits over the
+      // sidebar, the rest over the page.
       h.header.class("topbar").children(
         h.a.class("logo").attr("href", AppRoute.Index.href()).children(LogoMark(h), "hearsay"),
-        h.div.class("topbar__actions").children(
+        h.div.class("topbar__main").children(
+          providers.length > 0 &&
+            h.p.class("topbar__live").children(
+              h.span.class("live-dot").attr("aria-hidden", "true"),
+              h.span.class("mono").children(
+                `Watching ${count(providers.length, "provider")} · every ${intervalLabel(probeInterval)}`
+              )
+            ),
+          h.div.class("topbar__actions").children(
           // The list refetches by itself once saved: `SaveProvider`
           // invalidates it.
           ProviderDialog(h, {
@@ -39,6 +51,7 @@ const WorkspaceNoDeps = Html.component({
             props: { provider: null, groups: Array.dedupe(providers.map((provider) => provider.group)) },
             onEmit: { Saved: () => undefined }
           })
+          )
         )
       ),
       h.div.class("shell__body").children(
@@ -49,7 +62,7 @@ const WorkspaceNoDeps = Html.component({
             Index: (route) => DashboardPage(h, { key: AppRoute.printPath(route) }),
             Provider: (route) => ProviderPage(h, { key: AppRoute.printPath(route), props: { id: route.params.id } }),
             NotFound: () =>
-              h.section.class("empty").children(
+              h.section.class("band", "empty").children(
                 h.h2("Page not found"),
                 h.a.attr("href", AppRoute.Index.href()).children("Back to all providers")
               )
