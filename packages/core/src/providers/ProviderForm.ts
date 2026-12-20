@@ -59,15 +59,26 @@ export const valuesOf = (provider: Provider | null, group: string) => ({
   probeUrl: provider?.probeUrl ?? ""
 }) satisfies Record<FieldName, string>
 
-const platforms = `${kindNames.statuspage} (incident.io and OpenStatus too), ${kindNames.betterstack}, ` +
-  `${kindNames.instatus}, ${kindNames.cachet} and ${kindNames.statuspal}`
+// Where the status pages hearsay reads are hosted, by the names people know
+// them by: incident.io and OpenStatus pages answer as Statuspage does.
+const platforms = [
+  kindNames.statuspage,
+  "incident.io",
+  "OpenStatus",
+  kindNames.betterstack,
+  kindNames.instatus,
+  kindNames.cachet,
+  kindNames.statuspal
+]
+const everyPlatform = new Intl.ListFormat("en", { type: "conjunction" }).format(platforms)
+const anyPlatform = new Intl.ListFormat("en", { type: "disjunction" }).format(platforms)
 
 export const fieldLabels = {
   name: { label: "Name", hint: null, placeholder: "GitHub", optional: false },
   group: { label: "Group", hint: null, placeholder: "work", optional: false },
   statusUrl: {
     label: "Status page",
-    hint: `Its platform is detected: ${platforms}.`,
+    hint: `Works with status pages hosted on ${everyPlatform}.`,
     placeholder: "https://www.githubstatus.com",
     optional: false
   },
@@ -127,11 +138,11 @@ export const statusUrlChecks = (
       )
   })
 
-// Why the status page field was refused, shown under it. The field's hint
-// already names the platforms hearsay reads.
+// Why the status page field was refused, shown under it in place of the
+// hint, so each reason says what to do on its own.
 export const statusUrlProblem = (error: UnreadableStatusPage | BlockedStatusPage | UnreachableStatusPage): string =>
   Match.valueTags(error, {
-    UnreadableStatusPage: () => "hearsay can't read this page: it isn't on any of those platforms.",
+    UnreadableStatusPage: () => `hearsay can't read this page. It only reads status pages hosted on ${anyPlatform}.`,
     BlockedStatusPage: () =>
       "This page answers, but won't let hearsay read it. If it moves you to another address, add that one.",
     UnreachableStatusPage: () => "Couldn't reach this page to check it. Try again once you're online."
