@@ -4,12 +4,13 @@ import {
   FieldName,
   fieldLabels,
   makeSaveDraft,
+  platformRequest,
   ProviderForm,
   statusUrlProblem,
   valuesOf
 } from "@hearsay/core/providers/ProviderForm"
 import { ListProviders } from "@hearsay/core/queries/ListProviders"
-import { OpenTui, OpenTuiSubscription } from "@effect/ui-opentui"
+import { OpenTui, OpenTuiCommand, OpenTuiSubscription } from "@effect/ui-opentui"
 import { Effect, Option, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { Command, Head, Router, UiSchema } from "effect/ui"
@@ -29,8 +30,11 @@ export const ProviderEditorMessage = UiSchema.TaggedEnum({
   RequestedCancel: {},
   SucceededSaveProvider: { provider: Provider },
   FailedSaveProvider: { message: Schema.String },
-  // The status page isn't one hearsay can read: shown on its field.
-  RejectedStatusUrl: { message: Schema.String }
+  // The status page isn't one hearsay can read: shown on its field, with
+  // a link to request its platform when it's on none hearsay knows.
+  RejectedStatusUrl: { message: Schema.String, request: Schema.NullOr(Schema.String) },
+  RequestedCopyRequest: {},
+  CopiedRequest: { status: Schema.Literals(["written", "sent", "unsupported", "failed"]) }
 })
 export type ProviderEditorMessage = typeof ProviderEditorMessage.Type
 
@@ -54,7 +58,7 @@ export class SaveProvider extends Command.Service<SaveProvider>()(
             onFailure: (error) =>
               error._tag === "ProviderStoreError"
                 ? ProviderEditorMessage.FailedSaveProvider({ message: error.message })
-                : ProviderEditorMessage.RejectedStatusUrl({ message: statusUrlProblem(error) })
+                : ProviderEditorMessage.RejectedStatusUrl({ message: statusUrlProblem(error), request: platformRequest(error) })
           })
         )
     })
@@ -76,8 +80,22 @@ const keys = [
   { key: "down", message: ProviderEditorMessage.RequestedNextField(), whileTyping: true },
   { key: "tab", shift: true, message: ProviderEditorMessage.RequestedPreviousField(), whileTyping: true },
   { key: "up", message: ProviderEditorMessage.RequestedPreviousField(), whileTyping: true },
-  { key: "escape", message: ProviderEditorMessage.RequestedCancel(), whileTyping: true }
+  { key: "escape", message: ProviderEditorMessage.RequestedCancel(), whileTyping: true },
+  // Not every terminal opens links, so the request link can be copied. A
+  // plain letter would be typed into the field.
+  { key: "o", ctrl: true, message: ProviderEditorMessage.RequestedCopyRequest(), whileTyping: true }
 ]
+
+// OpenTUI can't hold a link longer than this: past it the text stays, unlinked.
+const maxLinkBytes = 512
+const linkable = (url: string) => new TextEncoder().encode(url).length <= maxLinkBytes
+
+const copyNotice = {
+  written: "Copied the request link.",
+  sent: "Copied the request link.",
+  unsupported: "There's no clipboard to copy to here.",
+  failed: "Couldn't copy the request link."
+} as const
 
 // The form itself. It starts from its props, so it's drawn only once the
 // provider list is in: see `ProviderFormScreen`.
@@ -94,13 +112,20 @@ export const ProviderEditor = OpenTui.component({
     focus: FieldName,
     problem: Schema.NullOr(Schema.String),
     // A save is checking the page: Enter again would save twice.
-    saving: Schema.Boolean
+    saving: Schema.Boolean,
+    // The issue link offered under a refused status page, until it changes.
+    request: Schema.NullOr(Schema.String),
+    // What copying the link did, shown until the link goes.
+    copied: Schema.NullOr(Schema.String)
   }),
   message: ProviderEditorMessage
 }).make({
-  init: ($) => ({ form: ProviderForm.init(valuesOf($.props.provider, $.props.group)), focus: "name", problem: null, saving: false }),
+  init: ($) => ({ form: ProviderForm.init(valuesOf($.props.provider, $.props.group)), focus: "name", problem: null, saving: false, request: null, copied: null }),
   update: {
-    ChangedProviderField: ($, { name, value }) => $.evolve({ form: ProviderForm.change(name, value) }),
+    ChangedProviderField: ($, { name, value }) =>
+      name === "statusUrl"
+        ? $.evolve({ form: ProviderForm.change(name, value), request: null, copied: null })
+        : $.evolve({ form: ProviderForm.change(name, value) }),
     LeftProviderField: ($, { name }) => $.evolve({ form: ProviderForm.blur(name) }),
     RequestedNextField: ($) => $.evolve({ focus: step($.model.focus, 1) }),
     RequestedPreviousField: ($) => $.evolve({ focus: step($.model.focus, -1) }),
@@ -123,12 +148,19 @@ export const ProviderEditor = OpenTui.component({
     SucceededSaveProvider: ($) => $.run(back),
     FailedSaveProvider: ($, { message }) => $.evolve({ problem: message, saving: false }),
     // `reject` shows the error on the field until its value changes.
-    RejectedStatusUrl: ($, { message }) =>
+    RejectedStatusUrl: ($, { message, request }) =>
       $.evolve({
         form: ProviderForm.reject($.model.form, { statusUrl: [message] }),
         focus: "statusUrl",
-        saving: false
-      })
+        saving: false,
+        request,
+        copied: null
+      }),
+    RequestedCopyRequest: ($) =>
+      $.model.request === null
+        ? $.model
+        : $.run(OpenTuiCommand.writeClipboardText($.model.request, ({ status }) => ProviderEditorMessage.CopiedRequest({ status }))),
+    CopiedRequest: ($, { status }) => $.model.request === null ? $.model : $.evolve({ copied: copyNotice[status] })
   },
   subscriptions: () => [OpenTuiSubscription.shortcuts(keys)],
   head: ({ props }) => [Head.title(props.provider === null ? "Add a provider · hearsay" : `Edit ${props.provider.name} · hearsay`)],
@@ -153,12 +185,18 @@ export const ProviderEditor = OpenTui.component({
           ? h.text.style({ fg: color.red }).children(result.errors[0] ?? "")
           : focused && hint !== null
           ? h.text.style({ fg: color.muted }).children(hint)
-          : null
+          : null,
+        name === "statusUrl" && model.request !== null && h.text.style({ fg: color.muted }).children(
+          "Not on the list? ",
+          h.a("Request this platform ↗").href(linkable(model.request) ? model.request : undefined),
+          model.copied === null ? "" : `  ${model.copied}`
+        )
       )
     }
 
     const footer = h.text.style({ fg: color.muted }).children(
-      h.b("Tab"), " next field  ", h.b("Enter"), " save  ", h.b("Esc"), " cancel"
+      h.b("Tab"), " next field  ", h.b("Enter"), " save  ", h.b("Esc"), " cancel",
+      ...(model.request === null ? [] : ["  ", h.b("^O"), " copy request link"])
     )
 
     return h.box
