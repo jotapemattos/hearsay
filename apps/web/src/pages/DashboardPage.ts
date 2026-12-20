@@ -6,6 +6,7 @@ import { type Provider, ProvidersTag, type ProviderStoreError, statusPageOf } fr
 import { latestReport, looksLikeItsMe } from "@hearsay/core/domain/Signals"
 import { summarize, verdictOf } from "@hearsay/core/summary"
 import { headline } from "@hearsay/core/testimony"
+import { integerOrMissing } from "@hearsay/core/format"
 import { ListProviders } from "@hearsay/core/queries/ListProviders"
 import { WatchProbes } from "@hearsay/core/queries/WatchProbes"
 import { WatchReported } from "@hearsay/core/queries/WatchReported"
@@ -146,6 +147,7 @@ export const DashboardPage = Html.component({
       onSuccess: ({ value: providers }) =>
         providers.length === 0
           ? h.section.class("band", "empty").children(
+            Eyebrow(h, 1, "Getting started"),
             h.h2("Nothing to compare yet"),
             h.p(
               "hearsay puts what a status page claims next to what your own probes see. ",
@@ -169,19 +171,21 @@ export const DashboardPage = Html.component({
               )
             ),
             h.dl.class("scoreboard").children(
-                h.div.class("scoreboard__cell", "verdict-operational").children(
-                  h.dt("operational"),
-                  h.dd(String(tally(["operational"])))
-                ),
-                h.div.class("scoreboard__cell", "verdict-degraded").children(
-                  h.dt("with issues"),
-                  h.dd(String(tally(["degraded", "outage", "maintenance", "unreachable"])))
-                ),
-                h.div.class("scoreboard__cell", "verdict-silent", tally(["silent"]) > 0 && "scoreboard__cell--lit")
+              ([
+                ["operational", "operational", ["operational"]],
+                ["degraded", "with issues", ["degraded", "outage", "maintenance", "unreachable"]],
+                ["silent", "silent outage", ["silent"]]
+              ] as const).map(([verdict, label, wanted]) => {
+                const value = tally(wanted)
+                return h.div.key(verdict)
+                  .class("scoreboard__cell", `verdict-${verdict}`, verdict === "silent" && value > 0 && "scoreboard__cell--lit")
                   .children(
-                    h.dt("silent outage"),
-                    h.dd(String(tally(["silent"])))
+                    h.dt.key("label").children(label),
+                    // Keyed by the count, so a new count is a new element
+                    // that eases in.
+                    h.dd.key(`${value}`).children(integerOrMissing(value))
                   )
+              })
             ),
             exhibit !== undefined && Exhibit(h, exhibit.provider, exhibit.status, exhibit.observed),
             h.section.class("band", "board").attr("aria-labelledby", h.id("board")).children(
