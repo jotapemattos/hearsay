@@ -221,6 +221,20 @@ a {
   margin-left: auto;
 }
 
+/* Export and Import, beside Add provider. A phone's top bar has no room
+   for them. */
+.topbar__backup {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+@media (max-width: 640px) {
+  .topbar__backup {
+    display: none;
+  }
+}
+
 .shell__body {
   min-height: 0;
 }

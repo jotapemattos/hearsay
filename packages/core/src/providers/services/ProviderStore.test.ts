@@ -1,4 +1,5 @@
 import type { Provider } from "#domain/Provider"
+import { providerListFormat } from "#domain/ProviderList"
 import { assert, describe, layer } from "@effect/vitest"
 import { Effect, Layer } from "effect"
 import { KeyValueStore } from "effect/persistence"
@@ -35,11 +36,22 @@ layer(StoreTest, { buildPerTest: true })("ProviderStore.layerKeyValueStore", (it
       assert.strictEqual(list[0]?.name, "GitHub Enterprise")
     }))
 
-  it.effect("writes JSON under one prefixed key", () =>
+  it.effect("writes a versioned JSON document under one prefixed key", () =>
     Effect.gen(function*() {
       yield* (yield* ProviderStore).replaceAll([fly])
       const raw = yield* (yield* KeyValueStore.KeyValueStore).get("hearsay/providers")
-      assert.deepStrictEqual(JSON.parse(raw ?? "null"), [fly])
+      assert.deepStrictEqual(JSON.parse(raw ?? "null"), { format: providerListFormat, version: 1, providers: [fly] })
+    }))
+
+  it.effect("reads a list saved before versions, and writes it back as the current version", () =>
+    Effect.gen(function*() {
+      const kv = yield* KeyValueStore.KeyValueStore
+      yield* kv.set("hearsay/providers", JSON.stringify([fly]))
+      assert.deepStrictEqual(yield* ids, ["fly-io"])
+      yield* (yield* ProviderStore).save({ ...fly, id: "fly-2" })
+      assert.deepStrictEqual(JSON.parse((yield* kv.get("hearsay/providers")) ?? "null").version, 1)
+      assert.deepStrictEqual(yield* ids, ["fly-io", "fly-2"])
+      assert.isUndefined(yield* kv.get("hearsay/providers-unreadable"))
     }))
 
   it.effect("fails with ProviderStoreError on a list that no longer decodes, and recovers by replacing it", () =>
@@ -48,9 +60,34 @@ layer(StoreTest, { buildPerTest: true })("ProviderStore.layerKeyValueStore", (it
       yield* (yield* KeyValueStore.KeyValueStore).set("hearsay/providers", "{not json")
       const error = yield* Effect.flip(store.list)
       assert.strictEqual(error._tag, "ProviderStoreError")
+      assert.strictEqual(error.message, "Couldn't read the saved providers. It isn't JSON.")
       assert.strictEqual((yield* Effect.flip(store.save(fly)))._tag, "ProviderStoreError")
       yield* store.replaceAll([fly])
       assert.deepStrictEqual(yield* ids, ["fly-io"])
+    }))
+
+  it.effect("keeps an unreadable list aside before writing over it", () =>
+    Effect.gen(function*() {
+      const kv = yield* KeyValueStore.KeyValueStore
+      const newer = JSON.stringify({ format: providerListFormat, version: 2, providers: [] })
+      yield* kv.set("hearsay/providers", newer)
+      const store = yield* ProviderStore
+      assert.strictEqual(
+        (yield* Effect.flip(store.list)).message,
+        "Couldn't read the saved providers. It was saved by a newer version of hearsay."
+      )
+      yield* store.replaceAll([fly])
+      assert.strictEqual(yield* kv.get("hearsay/providers-unreadable"), newer)
+      // A later write over a readable list leaves the copy alone.
+      yield* store.replaceAll([])
+      assert.strictEqual(yield* kv.get("hearsay/providers-unreadable"), newer)
+    }))
+
+  it.effect("refuses to save a list with two providers under one id", () =>
+    Effect.gen(function*() {
+      const error = yield* Effect.flip((yield* ProviderStore).replaceAll([fly, fly]))
+      assert.strictEqual(error._tag, "ProviderStoreError")
+      assert.include(error.message, "Couldn't save the providers.")
     }))
 })
 
