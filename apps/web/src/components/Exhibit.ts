@@ -27,7 +27,7 @@ export const Testimony = <M>(h: Html.H<M>, testimony: {
       h.figcaption.class("testimony__label").children(
         provider.probeUrl === undefined ? "What we see" : `What we see · ${probeLabel(provider.probeUrl)}`
       ),
-      h.p.class("bubble", testimony.alarm && "bubble--signal").children(
+      h.p.class("bubble", testimony.alarm && "bubble--alarm").children(
         evidence === undefined
           ? provider.probeUrl === undefined ? "Nothing: this provider has no probe URL." : "No probes yet."
           : [h.strong(evidence.lead), evidence.detail === "" ? "" : ` ${evidence.detail}`]
@@ -45,14 +45,16 @@ export const probeLabel = (url: string): string => {
 // The provider whose page is green while our probes fail, put on the stand.
 export const Exhibit = <M>(h: Html.H<M>, provider: Provider, status: ReportedStatus, observed: ObservedStatus) => {
   const since = outageSince(observed)
-  return h.section.class("band", "exhibit").attr("aria-labelledby", h.id("exhibit")).children(
-    h.header.class("band__header").children(
+  // The case on the left, the testimony on the right.
+  return h.section.class("band", "exhibit", "exhibit--stand").attr("aria-labelledby", h.id("exhibit")).children(
+    h.header.class("exhibit__case").children(
       h.div.class("band__heading").children(
         Eyebrow(h, 2, "On the stand"),
-        h.div.class("band__title").children(
-          h.h2.attr("id", h.id("exhibit")).children(`Exhibit A: ${provider.name}`),
-          h.span.class("tag").children(`Silent outage${since === undefined ? "" : ` · since ${shortTimeLabel(since)}`}`)
-        )
+        h.h2.class("exhibit__name").attr("id", h.id("exhibit")).children(
+          h.span.class("exhibit__label").children("Exhibit A: "),
+          provider.name
+        ),
+        h.span.class("tag").children(`Silent outage${since === undefined ? "" : ` · since ${shortTimeLabel(since)}`}`)
       ),
       h.a.class("link-arrow").attr("href", AppRoute.Provider.href({ params: { id: provider.id } }))
         .attr("aria-label", `Open ${provider.name}'s case`)
