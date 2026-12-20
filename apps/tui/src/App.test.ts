@@ -1,4 +1,5 @@
 import { OpenTuiPlay, TestOpenTuiEvents } from "@effect/ui-opentui/testing"
+import { platformRequestUrl } from "@hearsay/core/providers/ProviderForm"
 import { FakeNetwork, json, summary } from "@hearsay/core/testing/FakeNetwork"
 import { assert, layer } from "@effect/vitest"
 import { Effect, Layer } from "effect"
@@ -161,6 +162,18 @@ layer(appTest(AppRoute.Dashboard.href()), { buildPerTest: true })("App managing 
       yield* play.pressKey("return")
       yield* play.expect(Locator.text("hearsay can't read this page")).toExist()
       yield* play.expect(form).toExist()
+
+      // It offers to request the platform, and copies the link on ^O.
+      yield* play.expect(Locator.text("Request this platform")).toExist()
+      yield* play.pressKey("o", { ctrl: true })
+      yield* play.expect(Locator.text("Copied the request link.")).toExist()
+      const copied = yield* TestOpenTuiEvents.TestOpenTuiHost.use((host) => Effect.succeed(host.clipboard.get("clipboard")))
+      assert.strictEqual(copied, platformRequestUrl("https://status.openbot.run"))
+
+      // Changing the address drops the link, which was about the old one.
+      yield* play.type("/")
+      yield* play.expect(Locator.text("Request this platform")).toBeAbsent()
+      yield* play.expect(Locator.text("copy request link")).toBeAbsent()
     }))
 
   it.effect("edits the selected provider, keeping its place", () =>
