@@ -104,4 +104,15 @@ layer(ProviderPageTest, { buildPerTest: true })("ProviderPage", (it) => {
       yield* play.expect(Locator.inside(Locator.tag("tbody"), Locator.tag("tr"))).toHaveCount(2)
       assert.strictEqual(play.root.head().title, "npm · hearsay")
     }))
+
+  it("shows the newest probes first and the rest on request", () =>
+    Effect.gen(function*() {
+      const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
+      // A probe at once and every 30 seconds: eleven by 300s.
+      yield* TestClock.adjust("300 seconds")
+      const rows = Locator.inside(Locator.tag("tbody"), Locator.tag("tr"))
+      yield* play.expect(rows).toHaveCount(8)
+      yield* play.click(HtmlLocator.role("button", { name: "Show all 11" }))
+      yield* play.expect(rows).toHaveCount(11)
+    }))
 })
