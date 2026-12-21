@@ -660,41 +660,6 @@ p {
   padding-inline: 18px;
 }
 
-/* The shortcut past both: a text link, so it doesn't compete with them. */
-.first-run__defaults {
-  margin-top: 18px;
-  padding: 4px 0;
-  border: 0;
-  color: var(--soft);
-  background: transparent;
-  font: inherit;
-  text-align: left;
-  text-decoration: underline;
-  text-decoration-color: var(--line-strong);
-  text-underline-offset: 3px;
-  cursor: pointer;
-  transition:
-    color var(--hover) ease,
-    text-decoration-color var(--hover) ease,
-    transform var(--press) var(--ease-out);
-}
-
-.first-run__defaults:active:not(:disabled) {
-  transform: scale(0.98);
-}
-
-.first-run__defaults:disabled {
-  opacity: 0.6;
-  cursor: default;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .first-run__defaults:hover:not(:disabled) {
-    color: var(--ink);
-    text-decoration-color: currentColor;
-  }
-}
-
 /* An example of the comparison, built from the dashboard's own parts. */
 .specimen {
   min-width: 0;
@@ -2250,6 +2215,23 @@ p {
 .export__row--all:has(.check:focus-visible),
 .export__row:has(.check:focus-visible) {
   background: var(--accent-tint);
+}
+
+/* The starters: a few rows with no folders over them. */
+.starters {
+  min-height: 0;
+  margin: 0;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+}
+
+.starters .export__row--provider {
+  padding-left: 32px;
+}
+
+.starters + .popup__footer .form__problem {
+  margin-right: auto;
 }
 
 /* Each folder's row stays in view while its providers scroll under it. */

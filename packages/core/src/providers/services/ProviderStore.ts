@@ -4,6 +4,13 @@ import { Context, Effect, Exit, Layer, Ref, Schema, Semaphore } from "effect"
 import { KeyValueStore } from "effect/persistence"
 import defaultProvidersJson from "../defaultProviders.json" with { type: "json" }
 
+// What the saved list reads as before anything is saved. The defaults unless
+// a host says otherwise: the web app starts with nothing.
+export const UnsavedProviders = Context.Reference<Effect.Effect<ReadonlyArray<Provider>>>(
+  "hearsay/providers/UnsavedProviders",
+  { defaultValue: () => defaultProviders }
+)
+
 // The providers the dashboard shows. Every read and write of the list goes
 // through this service. The Layer decides where the list lives: in memory
 // for the dev datasets, in the browser's storage for the real one.
@@ -26,16 +33,16 @@ export class ProviderStore extends Context.Service<ProviderStore, {
 
   // The list as a versioned JSON document (see `ProviderList`) under one
   // key of a `KeyValueStore`: `localStorage` in the browser, a file in the
-  // terminal. Before anything is saved the list is the defaults, so a first
-  // visit isn't empty. A list saved before versions reads as it was.
+  // terminal. Before anything is saved the list is `UnsavedProviders`. A
+  // list saved before versions reads as it was.
   static readonly layerKeyValueStore = Layer.effect(
     ProviderStore,
     Effect.gen(function*() {
       const store = KeyValueStore.prefix(yield* KeyValueStore.KeyValueStore, "hearsay/")
       const failed = (what: string) => (error: { readonly message: string }) =>
         new ProviderStoreError({ message: `${what} ${error.message}` })
-      const decodeSaved = (saved: string | undefined) =>
-        saved === undefined ? defaultProviders : decodeProviderList(saved)
+      const unsaved = yield* UnsavedProviders
+      const decodeSaved = (saved: string | undefined) => saved === undefined ? unsaved : decodeProviderList(saved)
       return yield* make({
         read: store.get(key).pipe(Effect.flatMap(decodeSaved), Effect.mapError(failed("Couldn't read the saved providers."))),
         // A saved list that no longer decodes is set aside before it's

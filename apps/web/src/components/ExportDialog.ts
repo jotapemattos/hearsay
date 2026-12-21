@@ -216,7 +216,7 @@ export const ExportDialog = Html.component({
   }
 })
 
-const TickIcon = <M>(h: Html.H<M>) =>
+export const TickIcon = <M>(h: Html.H<M>) =>
   h.svg.attrs({ width: "12", height: "12", viewBox: "0 0 12 12", "aria-hidden": "true" }).children(
     h.path.attrs({
       d: "M2.25 6.25l2.5 2.5 5-5.5",

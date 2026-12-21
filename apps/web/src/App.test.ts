@@ -8,6 +8,8 @@ import { Locator, TestHost } from "effect/ui/testing"
 import { App } from "./App.ts"
 import { AppRoute } from "./routes.ts"
 import { FakeNetwork, json, summary } from "@hearsay/core/testing/FakeNetwork"
+import { encodeProviderList } from "@hearsay/core/domain/ProviderList"
+import { defaultProviders } from "@hearsay/core/providers/services/ProviderStore"
 
 // Every status page says all is well and every probe target answers, except
 // GitHub's API, which fails from the start: a silent outage.
@@ -19,12 +21,18 @@ const network = FakeNetwork.layer((url) =>
     : new Response(null, { status: 200 })
 )
 
+// Storage holding the default providers, as a visitor who added them has.
+const savedProviders = Layer.effectDiscard(Effect.gen(function*() {
+  const store = yield* KeyValueStore.KeyValueStore
+  yield* store.set("hearsay/providers", yield* Effect.flatMap(defaultProviders, encodeProviderList))
+})).pipe(Layer.provideMerge(KeyValueStore.layerMemory))
+
 // What `main.ts` provides, faked: the Router, the network and storage.
 // Everything else is the app's own Layers, as in the browser.
 const AppTest = Layer.mergeAll(
   Router.memory({ routes: AppRoute, url: AppRoute.Index.href() }),
   network,
-  KeyValueStore.layerMemory
+  savedProviders
 ).pipe(Layer.provideMerge(TestHost.layer()))
 
 const alerts = HtmlLocator.role("alert")
@@ -104,19 +112,6 @@ layer(AppTest, { buildPerTest: true })("App", (it) => {
       yield* play.expect(Locator.text("slow > 1s")).toExist()
     }))
 
-  it.effect("offers adding and importing when the list is empty", () =>
-    Effect.gen(function*() {
-      const store = yield* KeyValueStore.KeyValueStore
-      yield* store.set("hearsay/providers", JSON.stringify({ format: "hearsay/providers", version: 1, providers: [] }))
-      const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
-      yield* play.expect(HtmlLocator.role("heading", { name: "Nothing to compare yet" })).toExist()
-      yield* play.expect(HtmlLocator.role("button", { name: "Import a list" })).toExist()
-      // The top bar's copies are gone; the footer keeps its own.
-      yield* play.expect(HtmlLocator.role("button", { name: "Add provider" })).toHaveCount(2)
-      yield* play.click(HtmlLocator.role("button", { name: "Or start with GitHub, npm, Vercel and others" }))
-      yield* play.expect(HtmlLocator.role("link", { name: "npm" })).toExist()
-    }))
-
   it.effect("links each row to its provider's page", () =>
     Effect.gen(function*() {
       const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
@@ -129,7 +124,7 @@ layer(AppTest, { buildPerTest: true })("App", (it) => {
 const ProviderPageTest = Layer.mergeAll(
   Router.memory({ routes: AppRoute, url: AppRoute.Provider.href({ params: { id: "npm" } }) }),
   network,
-  KeyValueStore.layerMemory
+  savedProviders
 ).pipe(Layer.provideMerge(TestHost.layer()))
 
 layer(ProviderPageTest, { buildPerTest: true })("ProviderPage", (it) => {
@@ -153,5 +148,74 @@ layer(ProviderPageTest, { buildPerTest: true })("ProviderPage", (it) => {
       yield* play.expect(rows).toHaveCount(8)
       yield* play.click(HtmlLocator.role("button", { name: "Show all 11" }))
       yield* play.expect(rows).toHaveCount(11)
+    }))
+})
+
+// A first visit: nothing in storage.
+const FirstVisitTest = Layer.mergeAll(
+  Router.memory({ routes: AppRoute, url: AppRoute.Index.href() }),
+  network,
+  KeyValueStore.layerMemory
+).pipe(Layer.provideMerge(TestHost.layer()))
+
+layer(FirstVisitTest, { buildPerTest: true })("App on a first visit", (it) => {
+  const button = (name: string) => HtmlLocator.role("button", { name })
+  const checkbox = (name: string) => HtmlLocator.role("checkbox", { name })
+  // The page's own trigger; the footer offers none while the list is empty.
+  const addProvider = button("Add provider")
+
+  it.effect("starts with nothing and offers the picked starters", () =>
+    Effect.gen(function*() {
+      const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
+      yield* play.expect(HtmlLocator.role("heading", { name: "Nothing to compare yet" })).toExist()
+      yield* play.expect(addProvider).toHaveCount(1)
+      yield* play.expect(button("Import a list")).toExist()
+      yield* play.expect(button("Export")).toBeAbsent()
+
+      yield* play.click(addProvider)
+      yield* play.expect(checkbox("GitHub")).toHaveAttribute("aria-checked", "true")
+      yield* play.expect(checkbox("Claude")).toHaveAttribute("aria-checked", "true")
+      yield* play.click(checkbox("Cloudflare"))
+      yield* play.click(button("Add 2 providers"))
+      yield* play.expect(HtmlLocator.role("link", { name: "GitHub" })).toExist()
+      yield* play.expect(HtmlLocator.role("link", { name: "Claude" })).toExist()
+      yield* play.expect(HtmlLocator.role("link", { name: "Cloudflare" })).toBeAbsent()
+      yield* play.expect(HtmlLocator.role("dialog")).toBeAbsent()
+      // With something on the list, adding goes straight to the form. The
+      // top bar and the footer both offer it again.
+      yield* play.expect(addProvider).toHaveCount(2)
+    }))
+
+  it.effect("goes on to the form for a provider of one's own", () =>
+    Effect.gen(function*() {
+      const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
+      yield* play.click(addProvider)
+      for (const name of ["GitHub", "Claude", "Cloudflare"]) yield* play.click(checkbox(name))
+      yield* play.expect(button("Add providers")).toBeDisabled()
+      yield* play.click(button("Add your own"))
+      yield* play.expect(HtmlLocator.role("dialog", { name: "Add a provider" })).toExist()
+      yield* play.expect(checkbox("GitHub")).toBeAbsent()
+      const store = yield* KeyValueStore.KeyValueStore
+      assert.isUndefined(yield* store.get("hearsay/providers"))
+    }))
+
+  it.effect("starts over with an empty list when the saved one can't be read", () =>
+    Effect.gen(function*() {
+      const store = yield* KeyValueStore.KeyValueStore
+      yield* store.set("hearsay/providers", "{corrupt")
+      const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
+      yield* play.click(button("Start over with an empty list"))
+      yield* play.expect(HtmlLocator.role("heading", { name: "Nothing to compare yet" })).toExist()
+      assert.strictEqual(yield* store.get("hearsay/providers-unreadable"), "{corrupt")
+    }))
+
+  it.effect("keeps a list that was emptied on purpose empty", () =>
+    Effect.gen(function*() {
+      const store = yield* KeyValueStore.KeyValueStore
+      const saved = yield* encodeProviderList([])
+      yield* store.set("hearsay/providers", saved)
+      const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
+      yield* play.expect(HtmlLocator.role("heading", { name: "Nothing to compare yet" })).toExist()
+      assert.strictEqual(yield* store.get("hearsay/providers"), saved)
     }))
 })
