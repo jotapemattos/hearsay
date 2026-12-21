@@ -3,6 +3,7 @@ import { ProviderRow, RowSkeleton } from "#components/ProviderRow"
 import { Exhibit } from "#components/Exhibit"
 import { Eyebrow } from "#components/Eyebrow"
 import { HeroField } from "#components/HeroField"
+import { ProbeLegend } from "#components/ProbeLegend"
 import { FolderIcon } from "#components/FolderIcon"
 import { type Provider, ProvidersTag, type ProviderStoreError, statusPageOf } from "@hearsay/core/domain/Provider"
 import { latestReport, looksLikeItsMe } from "@hearsay/core/domain/Signals"
@@ -262,13 +263,17 @@ export const DashboardPage = Html.component({
                       )
                   })
                 ),
-              h.div.class("board__row", "board__columns").attr("aria-hidden", "true").children(
-                h.span("Provider"),
-                h.span("They say"),
-                h.span("We see · last 20"),
-                h.span.class("board__num").children("p50"),
-                h.span.class("board__num").children("Uptime"),
-                h.span("Group")
+              // The column titles, with the key to the probe bars' colours
+              // under theirs. The titles repeat what each row says, so only
+              // the key is read out.
+              h.div.class("board__row", "board__columns").children(
+                h.span.attr("aria-hidden", "true").children("Provider"),
+                h.span.attr("aria-hidden", "true").children("They say"),
+                h.span.attr("aria-hidden", "true").children("We see · last 20"),
+                h.span.class("board__num").attr("aria-hidden", "true").children("p50"),
+                h.span.class("board__num").attr("aria-hidden", "true").children("Uptime"),
+                h.span.attr("aria-hidden", "true").children("Group"),
+                ProbeLegend(h)
               ),
               rows.length === 0
                 ? h.p.class("board__empty").children("Nobody else has a problem right now.")
