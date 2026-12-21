@@ -38,7 +38,6 @@
   "scripts": {
     "start": "bun src/main.ts",
     "build": "bun build src/main.ts --target bun --external @opentui/core --outfile dist/hearsay.js",
-    "build:binaries": "bun scripts/buildBinaries.ts",
     "prepack": "bun run build",
     "check": "tsc",
     "test": "vitest run",
