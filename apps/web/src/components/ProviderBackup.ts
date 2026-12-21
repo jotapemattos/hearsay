@@ -1,16 +1,14 @@
 import { Provider, ProvidersTag } from "@hearsay/core/domain/Provider"
-import { decodeProviderList, encodeProviderList } from "@hearsay/core/domain/ProviderList"
+import { decodeProviderList } from "@hearsay/core/domain/ProviderList"
 import { count } from "@hearsay/core/format"
 import { ProviderStore } from "@hearsay/core/providers/services/ProviderStore"
-import { DateTime, Effect, Schema } from "effect"
+import { Effect, Schema } from "effect"
 import { Command, UiSchema } from "effect/ui"
 import { Html, HtmlFiles } from "effect/ui/html"
 import { AlertDialog } from "effect/ui/kit"
+import { ExportDialog } from "./ExportDialog.ts"
 
 export const ProviderBackupMessage = UiSchema.TaggedEnum({
-  ClickedExport: {},
-  ExportedProviders: {},
-  FailedExport: { message: Schema.String },
   ClickedImport: {},
   // A `File` isn't plain data: it rides on a message to a Command and never
   // reaches the Model.
@@ -24,40 +22,13 @@ export const ProviderBackupMessage = UiSchema.TaggedEnum({
 })
 
 // What the dialog shows: nothing, a file being read, a decoded file waiting
-// to replace the list, or why an export or an import couldn't happen.
+// to replace the list, or why an import couldn't happen.
 export const BackupDialog = UiSchema.TaggedEnum({
   Closed: {},
   Reading: { name: Schema.String },
   Confirming: { name: Schema.String, providers: Schema.Array(Provider) },
   Problem: { title: Schema.String, message: Schema.String }
 })
-
-// The file a download is saved as, dated so backups don't overwrite each
-// other in a downloads folder.
-export const exportFileName = (now: DateTime.DateTime) => `hearsay-providers-${DateTime.formatIsoDateUtc(now)}.json`
-
-// Downloads the saved list as the same versioned document the store keeps.
-// It reads the store rather than taking the list as args, so it exports
-// what's saved, not what the page last showed.
-export class ExportProviders extends Command.Service<ExportProviders>()(
-  "providers/ExportProviders",
-  { success: ProviderBackupMessage }
-) {
-  static readonly layer = this.toLayer(
-    Effect.gen(function*() {
-      const store = yield* ProviderStore
-      return () =>
-        Effect.gen(function*() {
-          const json = yield* store.list.pipe(Effect.flatMap(encodeProviderList))
-          const name = exportFileName(yield* DateTime.now)
-          yield* HtmlFiles.download(new File([json], name, { type: "application/json" }))
-          return ProviderBackupMessage.ExportedProviders()
-        }).pipe(
-          Effect.catch((error) => Effect.succeed(ProviderBackupMessage.FailedExport({ message: error.message })))
-        )
-    })
-  )
-}
 
 // Reads a chosen file and decodes it with the same Schema as the saved
 // list. `switch`: choosing another file stops reading the first.
@@ -103,21 +74,17 @@ export class ImportProviders extends Command.Service<ImportProviders>()(
 
 const closed = BackupDialog.Closed()
 
-// Export and Import buttons, and the alert dialog that confirms an import
-// or says why one couldn't happen.
+// The Export dialog, the Import button, and the alert dialog that confirms
+// an import or says why one couldn't happen.
 export const ProviderBackup = Html.component({
   name: "ProviderBackup",
-  // How many providers the list has now, or 0 when it couldn't be read.
-  props: Schema.Struct({ count: Schema.Number }),
+  // The list as it is now, or empty when it couldn't be read.
+  props: Schema.Struct({ providers: Schema.Array(Provider) }),
   model: Schema.Struct({ dialog: BackupDialog, problem: Schema.NullOr(Schema.String) }),
   message: ProviderBackupMessage
 }).make({
   init: () => ({ dialog: closed, problem: null }),
   update: {
-    ClickedExport: ($) => $.run(ExportProviders.make()),
-    ExportedProviders: ($) => $.model,
-    FailedExport: ($, { message }) =>
-      $.evolve({ dialog: BackupDialog.Problem({ title: "Couldn't export your providers", message }) }),
     // A button opens the picker: it reads and focuses like the buttons
     // beside it.
     ClickedImport: ($) =>
@@ -142,13 +109,10 @@ export const ProviderBackup = Html.component({
   },
   view: (h, model) => {
     const { dialog } = model
+    const current = h.props.providers.length
     const importing = h.isRunning(ImportProviders)
     return h.div.class("topbar__backup").children(
-      h.button.class("button button--plain")
-        .attrs({ type: "button", title: "Download your providers as a JSON file" })
-        .disabled(h.props.count === 0 || h.isRunning(ExportProviders))
-        .on("click", ProviderBackupMessage.ClickedExport())
-        .children("Export"),
+      ExportDialog(h, { key: "export", props: { providers: h.props.providers } }),
       h.button.class("button button--plain")
         .attrs({ type: "button", title: "Replace your providers with a file you exported" })
         .disabled(dialog._tag === "Reading" || importing)
@@ -179,9 +143,9 @@ export const ProviderBackup = Html.component({
                   Confirming: ({ name, providers }) => [
                     parts.title(h.h2).children("Replace your providers?"),
                     parts.description(h.p.class("muted")).children(
-                      h.props.count === 0
+                      current === 0
                         ? `The ${count(providers.length, "provider")} in ${name} become your list.`
-                        : `This replaces your ${count(h.props.count, "provider")} with the ${providers.length} in ${name}. ` +
+                        : `This replaces your ${count(current, "provider")} with the ${providers.length} in ${name}. ` +
                           "Export first to keep a copy of the current list."
                     ),
                     model.problem !== null && h.p.class("form__problem").attr("role", "alert").children(model.problem),

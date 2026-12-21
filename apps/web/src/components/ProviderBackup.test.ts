@@ -7,9 +7,9 @@ import { KeyValueStore } from "effect/persistence"
 import { HtmlFiles } from "effect/ui/html"
 import { TestFiles } from "effect/ui/html/testing"
 import { Story } from "effect/ui/testing"
+import { ExportDialogMessage, ExportProviders } from "./ExportDialog.ts"
 import {
   BackupDialog,
-  ExportProviders,
   ImportProviders,
   ProviderBackup,
   ProviderBackupMessage,
@@ -34,7 +34,7 @@ describe("ProviderBackup", () => {
   it.effect("picks a file, reads it, asks before replacing, and closes once replaced", () =>
     Effect.gen(function*() {
       const file = exported([fly])
-      const s = yield* Story.make(ProviderBackup, { count: 2 })
+      const s = yield* Story.make(ProviderBackup, { providers: [github, fly] })
       s.send(ProviderBackupMessage.ClickedImport())
         .resolve(HtmlFiles.Pick, { opened: true, files: [file] })
         .expectExact(ReadProviderFile.make({ file }))
@@ -49,7 +49,7 @@ describe("ProviderBackup", () => {
 
   it.effect("changes nothing when the picker closes without a file", () =>
     Effect.gen(function*() {
-      const s = yield* Story.make(ProviderBackup, { count: 2 })
+      const s = yield* Story.make(ProviderBackup, { providers: [github, fly] })
       s.send(ProviderBackupMessage.ClickedImport())
         .resolve(HtmlFiles.Pick, { opened: true, files: [] })
         .expectNone()
@@ -58,7 +58,7 @@ describe("ProviderBackup", () => {
 
   it.effect("says why a file was refused, and replaces nothing", () =>
     Effect.gen(function*() {
-      const s = yield* Story.make(ProviderBackup, { count: 2 })
+      const s = yield* Story.make(ProviderBackup, { providers: [github, fly] })
       s.send(ProviderBackupMessage.ChoseFiles({ files: [jsonFile("nope", "notes.txt")] }))
         .resolve(ReadProviderFile, ProviderBackupMessage.RejectedProviderFile({ name: "notes.txt", message: "It isn't JSON." }))
         .expectNone()
@@ -72,21 +72,12 @@ describe("ProviderBackup", () => {
 
   it.effect("keeps the dialog open with the reason when replacing fails", () =>
     Effect.gen(function*() {
-      const s = yield* Story.make(ProviderBackup, { count: 0 })
+      const s = yield* Story.make(ProviderBackup, { providers: [] })
       s.send(ProviderBackupMessage.ReadProviderFile({ name: "backup.json", providers: [fly] }))
         .send(ProviderBackupMessage.ClickedConfirmImport())
         .resolve(ImportProviders, ProviderBackupMessage.FailedImportProviders({ message: "Storage is full" }))
       assert.strictEqual(s.model.dialog._tag, "Confirming")
       assert.strictEqual(s.model.problem, "Storage is full")
-    }))
-
-  it.effect("exports on a click, and shows why an export failed", () =>
-    Effect.gen(function*() {
-      const s = yield* Story.make(ProviderBackup, { count: 2 })
-      s.send(ProviderBackupMessage.ClickedExport())
-        .expectExact(ExportProviders.make())
-        .resolve(ExportProviders, ProviderBackupMessage.FailedExport({ message: "Couldn't read the saved providers." }))
-      assert.strictEqual(s.model.dialog._tag, "Problem")
     }))
 })
 
@@ -141,7 +132,10 @@ layer(BackupTest, { buildPerTest: true })("ExportProviders and ImportProviders",
     Effect.gen(function*() {
       const store = yield* ProviderStore
       yield* store.replaceAll([github, fly])
-      assert.deepStrictEqual(yield* ExportProviders.make().effect, ProviderBackupMessage.ExportedProviders())
+      assert.deepStrictEqual(
+        yield* ExportProviders.make({ ids: [github.id, fly.id] }).effect,
+        ExportDialogMessage.ExportedProviders()
+      )
       const [file] = yield* TestFiles.downloads
       assert.strictEqual(file?.name, "hearsay-providers-1970-01-01.json")
       assert.strictEqual(file?.type, "application/json")
@@ -172,8 +166,8 @@ layer(BackupTest, { buildPerTest: true })("ExportProviders and ImportProviders",
       const kv = yield* KeyValueStore.KeyValueStore
       yield* kv.set("hearsay/providers", "{corrupt")
       assert.deepStrictEqual(
-        yield* ExportProviders.make().effect,
-        ProviderBackupMessage.FailedExport({ message: "Couldn't read the saved providers. It isn't JSON." })
+        yield* ExportProviders.make({ ids: [fly.id] }).effect,
+        ExportDialogMessage.FailedExport({ message: "Couldn't read the saved providers. It isn't JSON." })
       )
       assert.deepStrictEqual(yield* TestFiles.downloads, [])
       yield* ImportProviders.make({ providers: [fly] }).effect
