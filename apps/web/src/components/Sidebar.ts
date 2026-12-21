@@ -47,7 +47,7 @@ const SidebarItem = Html.component({
   }
 })
 
-const ChevronIcon = <M>(h: Html.H<M>) =>
+export const ChevronIcon = <M>(h: Html.H<M>) =>
   h.svg.class("sidebar__chevron").attrs({ width: "12", height: "12", viewBox: "0 0 12 12", "aria-hidden": "true" })
     .children(
       h.path.attrs({
@@ -61,7 +61,7 @@ const ChevronIcon = <M>(h: Html.H<M>) =>
     )
 
 // A folder, closed or open: the open one tips its front flap forward.
-const FolderIcon = <M>(h: Html.H<M>, open: boolean) =>
+export const FolderIcon = <M>(h: Html.H<M>, open: boolean) =>
   h.svg.class("sidebar__folder-icon").attrs({ width: "16", height: "16", viewBox: "0 0 16 16", "aria-hidden": "true" })
     .children(
       h.path.attrs({

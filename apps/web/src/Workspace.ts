@@ -2,7 +2,7 @@ import { LogoMark } from "#components/Logo"
 import { ExportProviders, ImportProviders, ProviderBackup } from "#components/ProviderBackup"
 import { ProviderDialog, SaveProvider } from "#components/ProviderDialog"
 import { RemoveProvider } from "#components/RemoveProviderDialog"
-import { Sidebar } from "#components/Sidebar"
+import { ChevronIcon, FolderIcon, Sidebar } from "#components/Sidebar"
 import { Dataset } from "@hearsay/core/datasets/Dataset"
 import { ListProviders } from "@hearsay/core/queries/ListProviders"
 import { workspaceLayer } from "@hearsay/core/workspace"
@@ -14,6 +14,7 @@ import { Component } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { AddDefaultProviders, DashboardPage } from "./pages/DashboardPage.ts"
 import { ProviderPage } from "./pages/providers/ProviderPage.ts"
+import { Placement } from "./placement.ts"
 import { AppRoute } from "./routes.ts"
 
 // Everything below one dataset: the shell, the routed pages and the services
@@ -21,7 +22,7 @@ import { AppRoute } from "./routes.ts"
 // workspace.
 const WorkspaceNoDeps = Html.component({
   name: "Workspace",
-  props: Schema.Struct({ dataset: Dataset, route: AppRoute }),
+  props: Schema.Struct({ dataset: Dataset, route: AppRoute, placement: Placement }),
   model: Schema.Null,
   message: Schema.Never,
   queries: { providers: { query: ListProviders, args: () => ({}) } }
@@ -31,6 +32,7 @@ const WorkspaceNoDeps = Html.component({
   view: (h) => {
     const providers = AsyncResult.isSuccess(h.queries.providers) ? h.queries.providers.value : []
     const current = h.props.route._tag === "Provider" ? h.props.route.params.id : null
+    const menuId = h.id("folders")
     return h.div.class("shell").children(
       // The top bar spans the window; its contents line up with the page's
       // column below.
@@ -42,6 +44,25 @@ const WorkspaceNoDeps = Html.component({
               h.span.class("live-dot").attr("aria-hidden", "true"),
               h.span.class("mono").children(
                 `Watching ${count(providers.length, "provider")} · every ${intervalLabel(probeInterval)}`
+              )
+            ),
+          // The "Top bar menu" placement: the folders behind one button, in a
+          // native popover that closes on Escape or a click outside. Keyed by
+          // path, so following a link inside opens the next page with it shut.
+          h.props.placement === "menu" && providers.length > 0 &&
+            h.button.class("topbar__menu").attrs({ type: "button", popovertarget: menuId, "aria-label": "Providers" }).children(
+              FolderIcon(h, false),
+              h.span.class("topbar__menu-label").children("Providers"),
+              ChevronIcon(h)
+            ),
+          h.props.placement === "menu" && providers.length > 0 &&
+            h.div.key(AppRoute.printPath(h.props.route)).class("menu").attrs({ id: menuId, popover: "auto" }).children(
+              Sidebar(h, { props: { current } }),
+              h.ul.class("menu__legend").attr("aria-hidden", "true").children(
+                ([["operational", "fine"], ["degraded", "trouble"], ["outage", "down"], ["silent", "silent"]] as const)
+                  .map(([verdict, label]) =>
+                    h.li.key(verdict).children(h.span.class("dot", "dot--small", `verdict-${verdict}`), label)
+                  )
               )
             ),
           h.div.class("topbar__actions").children(
@@ -56,23 +77,11 @@ const WorkspaceNoDeps = Html.component({
           )
         )
       ),
-      // The room: every provider, filed in folders by group, as a strip of
-      // cards under the top bar on every page. It stays mounted across
-      // navigation, so an open folder stays open.
-      providers.length > 0 &&
-        h.div.class("room").children(
-          Sidebar(h, { props: { current } }),
-          h.ul.class("room__legend").attr("aria-hidden", "true").children(
-            ([["operational", "fine"], ["degraded", "trouble"], ["outage", "down"], ["silent", "silent"]] as const)
-              .map(([verdict, label]) =>
-                h.li.key(verdict).children(h.span.class("dot", "dot--small", `verdict-${verdict}`), label)
-              )
-          )
-        ),
       h.main.class("page").children(
         // Pages are keyed by path, so a new path mounts a fresh page.
         AppRoute.match(h.props.route, {
-          Index: (route) => DashboardPage(h, { key: AppRoute.printPath(route) }),
+          Index: (route) =>
+            DashboardPage(h, { key: AppRoute.printPath(route), props: { placement: h.props.placement } }),
           Provider: (route) => ProviderPage(h, { key: AppRoute.printPath(route), props: { id: route.params.id } }),
           NotFound: () =>
             h.section.class("band", "empty").children(
@@ -88,7 +97,7 @@ const WorkspaceNoDeps = Html.component({
 // Built once per workspace, from props at mount: the shared services and
 // queries from `workspaceLayer`, and the web's own Commands on top.
 export const Workspace = WorkspaceNoDeps.pipe(
-  Component.provide((props: { readonly dataset: Dataset; readonly route: AppRoute }) =>
+  Component.provide((props: { readonly dataset: Dataset; readonly route: AppRoute; readonly placement: Placement }) =>
     Layer.mergeAll(
       AddDefaultProviders.layer,
       SaveProvider.layer,

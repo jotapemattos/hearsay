@@ -1,47 +1,48 @@
-/* hearsay's own palette, in pastels: soft fills with dark text on them,
-   and a lavender accent that marks a silent outage. The structure comes
+/* hearsay's own palette: ink for text and data, pastels for status fills
+   and surfaces, and a pastel blue accent that marks a silent outage. The structure comes
    from technical sites: full-width bands split by hairlines, one centred
    column of content inside them, and mono labels. */
 
 :root {
-  --ink: #1c1a24;
-  --text: #17151f;
-  --body: #3d3a45;
-  --soft: #4a4752;
-  --muted: #6b6873;
-  --faint: #8d8a94;
+  --ink: #0e0e0e;
+  --text: #000000;
+  --body: #3a3a3a;
+  --soft: #444444;
+  --muted: #6b6b6b;
+  --faint: #8a8a8a;
   --bg: #fcfbf8;
-  --line: #ebe7df;
-  --line-strong: #dad5cb;
-  --paper: #f5f2ec;
+  --line: #ebe8e1;
+  --line-strong: #d9d5cc;
+  --paper: #f5f3ee;
 
   /* Each status is three tones: a mid pastel for dots, bars and edges, a
      pale fill, and a dark ink for any text set on either. Every ink is AA
-     on its fill. */
+     on its fill. Fine, trouble and down sit far apart in hue (green, lilac,
+     coral), and none of them is the accent's blue. */
   --ok: #74c69a;
   --ok-soft: #e3f4ea;
   --ok-ink: #1f5d3b;
-  --minor: #f2b062;
-  --minor-soft: #fdefdc;
-  --minor-ink: #84460d;
-  --major: #f2b062;
+  --minor: #b89af0;
+  --minor-soft: #f0e9fd;
+  --minor-ink: #55308f;
+  --major: #b89af0;
   --critical: #ef8c82;
   --critical-soft: #fde5e2;
   --critical-ink: #962b22;
-  --maintenance: #a9b4c6;
-  --maintenance-soft: #edf0f5;
-  --maintenance-ink: #3f4b5e;
+  --maintenance: #c4b9a6;
+  --maintenance-soft: #f2eee6;
+  --maintenance-ink: #4f4637;
   --loading: #d9d5ce;
-  --probe: #b3bac6;
+  --probe: var(--ink);
 
   /* The accent belongs to one idea: the page says fine, our probes say
      otherwise. It is the only state that fills whole surfaces, and the
      only one with a darker edge, so it outranks every other colour. */
-  --accent: #a58cff;
-  --accent-edge: #7d61f0;
-  --accent-soft: #e6deff;
-  --accent-tint: #f6f2ff;
-  --accent-ink: #36278a;
+  --accent: #8cc4ff;
+  --accent-edge: #3d8ae6;
+  --accent-soft: #dcedff;
+  --accent-tint: #f2f8ff;
+  --accent-ink: #123f73;
 
   --sans: "Inter", system-ui, sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, monospace;
@@ -397,10 +398,9 @@ p {
   }
 }
 
-/* The room: every provider, filed in folders by group. It's a strip of
-   folder cards under the top bar, on every page: across the window rather
-   than down its side, so it takes the height of one row of cards instead
-   of a column of width. An open folder lists its providers in its card. */
+/* Folders: every provider, filed by group. Where they show is one of three
+   placements (see placement.ts): chips above the board, a menu in the top
+   bar, or the board split by folder. */
 
 .sidebar {
   display: flex;
@@ -437,102 +437,250 @@ p {
   text-transform: uppercase;
 }
 
-.room {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: start;
-  gap: 12px 32px;
-  padding: 14px var(--inset);
-  border-bottom: 1px solid var(--line);
-  background: var(--paper);
-}
-
-.room .sidebar > div {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: start;
-  gap: 8px 20px;
-}
-
-.room .sidebar__title {
-  padding: 0;
-  line-height: 38px;
-}
-
-.room .sidebar__section {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(232px, 1fr));
-  align-items: start;
+/* The "Top bar menu" placement: a button in the top bar, and the folders
+   in a native popover under it, growing from its corner. */
+.topbar__menu {
+  display: inline-flex;
+  align-items: center;
   gap: 8px;
-}
-
-.room .sidebar__folder,
-.room .sidebar__folder + .sidebar__folder {
-  margin: 0;
-  padding: 2px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
+  height: 34px;
+  padding: 0 10px 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  color: var(--ink);
   background: #ffffff;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
   transition:
-    border-color var(--hover) ease,
-    box-shadow 240ms ease;
+    background-color var(--hover) ease,
+    transform var(--press) var(--ease-out);
 }
 
-.room .sidebar__folder--open {
-  border-color: var(--line-strong);
-  box-shadow: 0 6px 18px -12px rgb(28 26 36 / 0.25);
+.topbar__menu .sidebar__chevron {
+  rotate: 90deg;
 }
 
-.room .sidebar__folder-toggle--current {
-  background: var(--paper);
-  box-shadow: none;
+/* On a phone the button keeps only its folder and chevron. */
+@media (max-width: 640px) {
+  .topbar__menu {
+    gap: 4px;
+    padding: 0 8px;
+  }
+
+  .topbar__menu-label {
+    display: none;
+  }
 }
 
-.room .sidebar__item[aria-current="page"] {
-  background: var(--paper);
+/* On the narrowest phones the menu takes the wordmark's place; the mark
+   stays. */
+@media (max-width: 360px) {
+  .topbar__inner:has(.topbar__menu) .logo {
+    gap: 0;
+    font-size: 0;
+  }
 }
 
-/* What the dots mean, at the strip's end. */
-.room__legend {
+.topbar__menu:active {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .topbar__menu:hover {
+    background: var(--paper);
+  }
+}
+
+.topbar__menu:focus-visible {
+  outline: 3px solid rgb(140 196 255 / 0.45);
+  outline-offset: 2px;
+}
+
+.menu {
+  position: fixed;
+  inset: calc(var(--bar) + 6px) var(--inset) auto auto;
+  width: min(360px, calc(100vw - 32px));
+  max-height: calc(100dvh - var(--bar) - 24px);
+  margin: 0;
+  padding: 14px 6px 6px;
+  overflow: auto;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  color: var(--text);
+  background: #ffffff;
+  box-shadow: 0 18px 40px -18px rgb(14 14 14 / 0.3);
+  opacity: 0;
+  transform: scale(0.96) translateY(-4px);
+  transform-origin: top right;
+  transition:
+    opacity 180ms ease,
+    transform 200ms var(--ease-out),
+    overlay 200ms allow-discrete,
+    display 200ms allow-discrete;
+}
+
+.menu:popover-open {
+  opacity: 1;
+  transform: none;
+}
+
+@starting-style {
+  .menu:popover-open {
+    opacity: 0;
+    transform: scale(0.96) translateY(-4px);
+  }
+}
+
+.menu__legend {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 14px;
-  margin: 0;
-  padding: 0;
+  margin: 10px 0 0;
+  padding: 10px 10px 4px;
+  border-top: 1px solid var(--line);
   list-style: none;
   color: var(--muted);
   font-family: var(--mono);
   font-size: 10.5px;
   letter-spacing: 0.06em;
-  line-height: 38px;
+  line-height: 16px;
   text-transform: uppercase;
 }
 
-.room__legend li {
+.menu__legend li {
   display: flex;
   align-items: center;
   gap: 6px;
+}
+
+/* The "Folder chips" placement: a row of chips over the board, each a
+   folder with a dot per provider, pressed to narrow the board to it. */
+.folders {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0 var(--inset) 20px;
+}
+
+.folder-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: min(100%, 320px);
+  height: 34px;
+  padding: 0 12px 0 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  color: var(--ink);
+  background: #ffffff;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background-color var(--hover) ease,
+    border-color var(--hover) ease,
+    color var(--hover) ease,
+    transform var(--press) var(--ease-out);
+}
+
+.folder-chip:active {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .folder-chip:hover {
+    background: var(--paper);
+  }
+}
+
+.folder-chip:focus-visible {
+  outline: 3px solid rgb(140 196 255 / 0.45);
+  outline-offset: 2px;
+}
+
+.folder-chip .sidebar__folder-icon {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+
+.folder-chip__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-@media (max-width: 1024px) {
-  .room {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .room__legend {
-    line-height: 16px;
-  }
+.folder-chip--silent {
+  border-color: var(--accent);
+  background: var(--accent-tint);
 }
 
-@media (max-width: 640px) {
-  .room .sidebar > div {
-    grid-template-columns: minmax(0, 1fr);
-  }
+.folder-chip[aria-pressed="true"] {
+  border-color: var(--ink);
+  color: #ffffff;
+  background: var(--ink);
+}
 
-  .room .sidebar__title {
-    line-height: 16px;
-  }
+.folder-chip[aria-pressed="true"] .sidebar__folder-icon {
+  color: #ffffff;
+}
+
+/* On ink, the dots get a light ring so the pale ones still show. */
+.folder-chip[aria-pressed="true"] .dot {
+  box-shadow: 0 0 0 1.5px rgb(255 255 255 / 0.9);
+}
+
+.folder-dots {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 4px;
+}
+
+.folder-dots__more {
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 11px;
+}
+
+.folder-chip[aria-pressed="true"] .folder-dots__more {
+  color: rgb(255 255 255 / 0.75);
+}
+
+/* The "Grouped board" placement: each folder heads its own rows. */
+.board__rows > .board__folder {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 22px var(--inset) 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.board__rows > .board__folder:first-child {
+  padding-top: 6px;
+}
+
+.band .board__folder-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  line-height: 16px;
+  text-transform: uppercase;
+}
+
+.board__folder-name .sidebar__folder-icon {
+  flex-shrink: 0;
+  color: var(--muted);
 }
 
 /* Folders: one per group. The toggle is the folder's row; its body
@@ -815,13 +963,23 @@ p {
   background: var(--verdict);
 }
 
-/* Dev-only dataset switch, out of the way at the bottom centre. */
-.dev-toggle {
+/* Dev-only switches, the dataset and the folder placement, out of the way
+   at the bottom centre. */
+.dev-bar {
   position: fixed;
   left: 50%;
   bottom: 16px;
   translate: -50% 0;
   z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+}
+
+.dev-toggle {
   display: inline-flex;
   gap: 2px;
   padding: 3px;
@@ -1056,18 +1214,18 @@ p {
   isolation: isolate;
 }
 
-/* Graph paper, fading in from the left behind the count. */
-.hero::after {
-  content: "";
+/* The probe field: a dot grid across the window behind the verdict,
+   fading out towards the text and at the band's top and bottom edges. */
+.hero__field {
   position: absolute;
-  inset: 0 0 0 45%;
+  inset: 0;
   z-index: -1;
-  background-image:
-    linear-gradient(var(--line) 1px, transparent 1px),
-    linear-gradient(90deg, var(--line) 1px, transparent 1px);
-  background-size: 40px 40px;
-  background-position: right -1px top -1px;
-  mask-image: linear-gradient(to right, transparent, rgb(0 0 0 / 0.7));
+  width: 100%;
+  height: 100%;
+  mask-image:
+    linear-gradient(to right, transparent 8%, rgb(0 0 0 / 0.35) 40%, #000000 75%),
+    linear-gradient(to bottom, transparent, #000000 18%, #000000 82%, transparent);
+  mask-composite: intersect;
   pointer-events: none;
 }
 
@@ -1116,7 +1274,7 @@ p {
   border: 1px solid var(--line);
   border-radius: 14px;
   background: rgb(255 255 255 / 0.9);
-  box-shadow: 0 10px 30px -22px rgb(28 26 36 / 0.35);
+  box-shadow: 0 10px 30px -22px rgb(14 14 14 / 0.35);
 }
 
 .scoreboard__cell {
@@ -1200,8 +1358,10 @@ p {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .hero::after {
-    inset: 0 0 50% 30%;
+  .hero__field {
+    mask-image:
+      linear-gradient(to right, transparent, rgb(0 0 0 / 0.6) 60%, #000000),
+      linear-gradient(to bottom, transparent, #000000 18%, #000000 82%, transparent);
   }
 
   .scoreboard {
@@ -2344,7 +2504,7 @@ p {
 }
 
 .field input:focus-visible {
-  outline: 3px solid rgb(165 140 255 / 0.35);
+  outline: 3px solid rgb(140 196 255 / 0.45);
   outline-offset: 0;
   border-color: var(--ink);
 }

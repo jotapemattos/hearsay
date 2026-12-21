@@ -1,15 +1,14 @@
 import type { Html } from "effect/ui/html"
 
-// A speech bubble with an ellipsis: someone is saying something.
+// A speech bubble with an ellipsis: someone is saying something. Drawn as a
+// filled shape with no outline, so it reads light next to the wordmark.
 export const LogoMark = <M>(h: Html.H<M>) =>
-  h.svg.attrs({ width: "30", height: "28", viewBox: "0 0 30 28", "aria-hidden": "true" }).children(
+  h.svg.attrs({ width: "28", height: "26", viewBox: "0 0 28 26", "aria-hidden": "true" }).children(
     h.path.attrs({
-      d: "M5 2h20a4 4 0 0 1 4 4v11a4 4 0 0 1-4 4H13l-6 5v-5H5a4 4 0 0 1-4-4V6a4 4 0 0 1 4-4z",
-      fill: "var(--accent)",
-      stroke: "var(--ink)",
-      "stroke-width": "1.6"
+      d: "M6 1h16a5 5 0 0 1 5 5v9a5 5 0 0 1-5 5H13.5L8 24.4V20H6a5 5 0 0 1-5-5V6a5 5 0 0 1 5-5z",
+      fill: "var(--accent)"
     }),
-    [10, 15, 20].map((cx) => h.circle.attrs({ cx: `${cx}`, cy: "11.5", r: "1.8", fill: "var(--ink)" }))
+    [8.5, 14, 19.5].map((cx) => h.circle.attrs({ cx: `${cx}`, cy: "10.5", r: "1.6", fill: "var(--ink)" }))
   )
 
 export const PlusIcon = <M>(h: Html.H<M>) =>
