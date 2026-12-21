@@ -43,18 +43,19 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.3.13
+      # Trusted publishing needs Node 22.14+ and npm 11.5.1+.
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           registry-url: https://registry.npmjs.org
+      - run: npm install -g npm@11.21.3
       - run: bun install --frozen-lockfile
-      # `bun pm pack` builds dist/ (prepack) and rewrites workspace: ranges;
-      # npm publishes the tarball with a provenance statement.
+      # `bun pm pack` builds dist/ (prepack) and rewrites workspace: ranges.
       - working-directory: apps/tui
         run: bun pm pack --destination "$RUNNER_TEMP"
-      - run: npm publish "$RUNNER_TEMP"/jotapemattos-hearsay-*.tgz --access public --provenance
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      # No token: npm authenticates through npm Trusted Publishing (OIDC),
+      # registered on npmjs.com for this workflow file.
+      - run: npm publish "$RUNNER_TEMP"/jotapemattos-hearsay-*.tgz --access public
 
   binaries:
     needs: verify

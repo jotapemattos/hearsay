@@ -36,7 +36,25 @@ bun run check && bun run lint && bun run test && bun run build
 
 ## Release the terminal app
 
-Bump `version` in `apps/tui/package.json`, merge, then push a matching tag (`git tag v0.1.0 && git push origin v0.1.0`). The `Release TUI` workflow publishes `@jotapemattos/hearsay` to npm with provenance (it needs the `NPM_TOKEN` repository secret) and attaches the standalone binaries and `SHA256SUMS` to the GitHub Release.
+The `Release TUI` workflow (`.github/workflows/release-tui.yml`) publishes `@jotapemattos/hearsay` to npm through [npm Trusted Publishing](https://docs.npmjs.com/trusted-publishers) (OIDC, no token or repository secret) and attaches the standalone binaries and `SHA256SUMS` to the GitHub Release.
+
+A trusted publisher can only be added to a package that already exists, so the first version goes out by hand, once:
+
+1. From the repo root, on an up-to-date `main`:
+
+   ```sh
+   bun install --frozen-lockfile
+   (cd apps/tui && bun pm pack --destination ../..)
+   npm login
+   npm publish jotapemattos-hearsay-0.1.0.tgz --access public
+   rm jotapemattos-hearsay-0.1.0.tgz
+   ```
+
+   `bun pm pack` builds `dist/` and rewrites `workspace:` ranges; use npm 11.5.1 or newer.
+
+2. On npmjs.com, open the package's **Settings → Trusted Publisher**, choose **GitHub Actions** and enter owner `jotapemattos`, repository `hearsay`, workflow filename `release-tui.yml` (no environment). Under allowed actions, allow `npm publish`. The publisher expires unless it publishes successfully within 2 days, so cut the next release soon after. Optionally, set **Settings → Publishing access** to "Require two-factor authentication and disallow tokens".
+
+3. From then on, a release is a version tag: bump `version` in `apps/tui/package.json`, merge, then push a matching tag (`git tag v0.1.1 && git push origin v0.1.1`). A tag for a version already on npm fails the npm job.
 
 ## License
 
