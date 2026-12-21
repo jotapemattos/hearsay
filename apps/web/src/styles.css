@@ -1132,7 +1132,7 @@ p {
    line up row to row; the claim takes what is left and truncates. */
 .board__row {
   display: grid;
-  grid-template-columns: 190px minmax(0, 1fr) 196px 70px 64px 110px;
+  grid-template-columns: 190px minmax(0, 1fr) 197px 70px 64px 110px;
   align-items: center;
   gap: 20px;
   min-height: 64px;
@@ -1303,14 +1303,6 @@ p {
     grid-template-columns: 160px minmax(0, 1fr) 138px 64px;
   }
 
-  .probe-bars {
-    gap: 2px;
-  }
-
-  .probe-bars__bar {
-    flex-basis: 5px;
-  }
-
   .board__row > :nth-child(n + 5) {
     display: none;
   }
@@ -1379,6 +1371,18 @@ p {
 .probe-bars__bar--empty {
   height: 3px;
   background: var(--line);
+}
+
+/* In the narrower column all twenty slots still fit: 20 × 5px plus 19 × 2px
+   is the column's 138px, so the newest probes on the right stay in view. */
+@media (max-width: 1180px) {
+  .probe-bars {
+    gap: 2px;
+  }
+
+  .probe-bars__bar {
+    flex-basis: 5px;
+  }
 }
 
 /* Detail page */
@@ -2226,7 +2230,8 @@ p {
 
   .skeleton,
   .live-dot::after,
-  .timeline__row .bars {
+  .timeline__row .bars:not(.bars__axis),
+  .timeline__row + .timeline__row .bars:not(.bars__axis) {
     animation: none;
   }
 
