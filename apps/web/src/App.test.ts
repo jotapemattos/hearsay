@@ -104,6 +104,19 @@ layer(AppTest, { buildPerTest: true })("App", (it) => {
       yield* play.expect(Locator.text("slow > 1s")).toExist()
     }))
 
+  it.effect("offers adding and importing when the list is empty", () =>
+    Effect.gen(function*() {
+      const store = yield* KeyValueStore.KeyValueStore
+      yield* store.set("hearsay/providers", JSON.stringify({ format: "hearsay/providers", version: 1, providers: [] }))
+      const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
+      yield* play.expect(HtmlLocator.role("heading", { name: "Nothing to compare yet" })).toExist()
+      yield* play.expect(HtmlLocator.role("button", { name: "Import a list" })).toExist()
+      // The top bar's copies are gone; the footer keeps its own.
+      yield* play.expect(HtmlLocator.role("button", { name: "Add provider" })).toHaveCount(2)
+      yield* play.click(HtmlLocator.role("button", { name: "Or start with GitHub, npm, Vercel and others" }))
+      yield* play.expect(HtmlLocator.role("link", { name: "npm" })).toExist()
+    }))
+
   it.effect("links each row to its provider's page", () =>
     Effect.gen(function*() {
       const play = yield* HtmlPlay.make(App, Router.props(AppRoute))

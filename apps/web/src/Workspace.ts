@@ -31,6 +31,10 @@ const WorkspaceNoDeps = Html.component({
   update: ($) => $.model,
   view: (h) => {
     const providers = AsyncResult.isSuccess(h.queries.providers) ? h.queries.providers.value : []
+    // With nothing on the list the dashboard itself offers adding and
+    // importing, so the top bar doesn't repeat them.
+    const firstRun = h.props.route._tag === "Index" && AsyncResult.isSuccess(h.queries.providers) &&
+      providers.length === 0
     return h.div.class("shell").children(
       // The top bar spans the window; its contents line up with the page's
       // column below.
@@ -44,7 +48,7 @@ const WorkspaceNoDeps = Html.component({
                 `Watching ${count(providers.length, "provider")} · every ${intervalLabel(probeInterval)}`
               )
             ),
-          h.div.class("topbar__actions").children(
+          !firstRun && h.div.class("topbar__actions").children(
             ProviderBackup(h, { key: "backup", props: { providers } }),
             // The list refetches by itself once saved: `SaveProvider`
             // invalidates it.
