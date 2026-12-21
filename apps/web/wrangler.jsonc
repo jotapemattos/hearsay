@@ -10,5 +10,7 @@
     "not_found_handling": "single-page-application"
   },
   "workers_dev": true,
+  // Pull requests get a Preview (`wrangler preview`); assets need no settings.
+  "previews": {},
   "observability": { "enabled": true }
 }
