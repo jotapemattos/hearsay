@@ -69,17 +69,22 @@ layer(AppTest, { buildPerTest: true })("App", (it) => {
       yield* play.expect(Locator.text("GitHub is keeping quiet about one")).toExist()
     }))
 
-  it.effect("files the sidebar's providers in folders by group", () =>
+  it.effect("files the board's providers in folders by group", () =>
     Effect.gen(function*() {
       const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
       const work = HtmlLocator.role("button", { name: /^work, / })
-      // On the dashboard every folder starts closed, and says what's inside.
-      yield* play.expect(work).toHaveAttribute("aria-expanded", "false")
-      yield* play.expect(HtmlLocator.role("button", { name: /^side projects, 3 providers/ })).toExist()
-      yield* play.click(work)
-      yield* play.expect(work).toHaveAttribute("aria-expanded", "true")
-      yield* play.click(work)
-      yield* play.expect(work).toHaveAttribute("aria-expanded", "false")
+      const side = HtmlLocator.role("button", { name: /^side projects, 3 providers/ })
+      // Every folder starts unpicked, and says what's inside.
+      yield* play.expect(work).toHaveAttribute("aria-pressed", "false")
+      yield* play.expect(side).toExist()
+      yield* play.expect(HtmlLocator.role("link", { name: "npm" })).toExist()
+      // Picking a folder narrows the board to it; picking it again undoes it.
+      yield* play.click(side)
+      yield* play.expect(side).toHaveAttribute("aria-pressed", "true")
+      yield* play.expect(HtmlLocator.role("link", { name: "npm" })).toBeAbsent()
+      yield* play.click(side)
+      yield* play.expect(side).toHaveAttribute("aria-pressed", "false")
+      yield* play.expect(HtmlLocator.role("link", { name: "npm" })).toExist()
     }))
 
   it.effect("narrows the board to providers with a problem", () =>

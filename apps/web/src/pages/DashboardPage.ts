@@ -2,9 +2,11 @@ import { ProviderDialog } from "#components/ProviderDialog"
 import { ProviderRow, RowSkeleton } from "#components/ProviderRow"
 import { Exhibit } from "#components/Exhibit"
 import { Eyebrow } from "#components/Eyebrow"
+import { HeroField } from "#components/HeroField"
+import { FolderIcon } from "#components/Sidebar"
 import { type Provider, ProvidersTag, type ProviderStoreError, statusPageOf } from "@hearsay/core/domain/Provider"
 import { latestReport, looksLikeItsMe } from "@hearsay/core/domain/Signals"
-import { summarize, verdictOf } from "@hearsay/core/summary"
+import { summarize, type Verdict, verdictOf } from "@hearsay/core/summary"
 import { headline } from "@hearsay/core/testimony"
 import { integerOrMissing } from "@hearsay/core/format"
 import { ListProviders } from "@hearsay/core/queries/ListProviders"
@@ -15,6 +17,7 @@ import { AsyncResult } from "effect/reactivity"
 import { Command, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { defaultProviders, ProviderStore } from "@hearsay/core/providers/services/ProviderStore"
+import { Placement } from "../placement.ts"
 
 export const DashboardPageMessage = UiSchema.TaggedEnum({
   ClickedAddDefaultProviders: {},
@@ -22,7 +25,8 @@ export const DashboardPageMessage = UiSchema.TaggedEnum({
   FailedAddDefaultProviders: { message: Schema.String },
   SavedProvider: {},
   FailedRow: { id: Schema.String },
-  PickedFilter: { filter: Schema.Literals(["all", "issues"]) }
+  PickedFilter: { filter: Schema.Literals(["all", "issues"]) },
+  PickedFolder: { group: Schema.NullOr(Schema.String) }
 })
 
 // Fills an empty list with the default providers. `invalidates` refetches
@@ -50,11 +54,16 @@ const providersOf = (result: AsyncResult.AsyncResult<ReadonlyArray<Provider>, Pr
 
 export const DashboardPage = Html.component({
   name: "DashboardPage",
+  // Where the provider folders live: chips above the board, a menu in the
+  // top bar (nothing here), or the board itself split by folder.
+  props: Schema.Struct({ placement: Placement }),
   model: Schema.Struct({
     problem: Schema.NullOr(Schema.String),
     // Which rows the board shows: every provider, or only those with a
     // problem.
-    filter: Schema.Literals(["all", "issues"])
+    filter: Schema.Literals(["all", "issues"]),
+    // The folder the chips narrow the board to, or null for every folder.
+    group: Schema.NullOr(Schema.String)
   }),
   message: DashboardPageMessage,
   queries: {
@@ -74,7 +83,7 @@ export const DashboardPage = Html.component({
     }
   }
 }).make({
-  init: () => ({ problem: null, filter: "all" as const }),
+  init: () => ({ problem: null, filter: "all" as const, group: null }),
   update: {
     ClickedAddDefaultProviders: ($) => $.evolve({ problem: null }).run(AddDefaultProviders.make({})),
     SucceededAddDefaultProviders: ($) => $.model,
@@ -83,7 +92,9 @@ export const DashboardPage = Html.component({
     SavedProvider: ($) => $.model,
     // A row whose own code fails shows its fallback; nothing else changes.
     FailedRow: ($) => $.model,
-    PickedFilter: ($, { filter }) => $.evolve({ filter })
+    PickedFilter: ($, { filter }) => $.evolve({ filter }),
+    // Picking the open folder again goes back to every folder.
+    PickedFolder: ($, { group }) => $.evolve({ group: group === $.model.group ? null : group })
   },
   view: (h, model) => {
     const providers = providersOf(h.queries.providers)
@@ -111,11 +122,41 @@ export const DashboardPage = Html.component({
         ? [{ provider: summary.provider, status: report.status, observed }]
         : []
     })[0]
-    // The board shows everyone else, all of them or only the troubled.
+    const { placement } = h.props
+    // A folder picked from the chips that has since gone counts as none.
+    const folder = placement === "chips" && model.group !== null && groups.includes(model.group) ? model.group : null
+    // The board shows everyone else, all of them or only the troubled, and
+    // with the chips, only the picked folder.
     const rows = summaries.filter((summary) =>
       summary.provider.id !== exhibit?.provider.id &&
-      (model.filter === "all" || !["operational", "loading"].includes(verdictOf(summary)))
+      (model.filter === "all" || !["operational", "loading"].includes(verdictOf(summary))) &&
+      (folder === null || summary.provider.group === folder)
     ).map((summary) => summary.provider)
+    const verdictsIn = (group: string): ReadonlyArray<Verdict> =>
+      summaries.filter((summary) => summary.provider.group === group).map(verdictOf)
+    const folderDots = (verdicts: ReadonlyArray<Verdict>) =>
+      h.span.class("folder-dots").attr("aria-hidden", "true").children(
+        verdicts.slice(0, 6).map((verdict, index) =>
+          h.span.key(`${index}`).class("dot", "dot--small", `verdict-${verdict}`)
+        ),
+        verdicts.length > 6 && h.span.class("folder-dots__more").children(`+${verdicts.length - 6}`)
+      )
+    const folderSummary = (verdicts: ReadonlyArray<Verdict>) => {
+      const troubled = verdicts.filter((verdict) => !["operational", "loading"].includes(verdict)).length
+      const providers = `${verdicts.length} ${verdicts.length === 1 ? "provider" : "providers"}`
+      return troubled === 0 ? providers : `${providers}, ${troubled} with ${troubled === 1 ? "a problem" : "problems"}`
+    }
+    const row = (provider: Provider) =>
+      ProviderRow(h, {
+        key: provider.id,
+        props: { provider },
+        onFailure: () => DashboardPageMessage.FailedRow({ id: provider.id }),
+        fallback: () =>
+          h.li.class("board__row").children(
+            h.span.class("board__provider").children(h.strong(provider.name)),
+            h.span.class("board__say", "row__status--error").children("This row crashed")
+          )
+      })
 
     const addProvider = ProviderDialog(h, {
       key: "add-provider",
@@ -164,6 +205,7 @@ export const DashboardPage = Html.component({
           )
           : h.div.class("dashboard").children(
             h.section.class("band", "hero").children(
+              HeroField(h),
               h.div.class("hero__text").children(
                 Eyebrow(h, 1, "The verdict"),
                 h.h1.class("hero__title").children("Is it ", h.span.class(itsMe && "hero__me").children("me"), ", or", h.br, "is it ", h.span.class("hero__them").children("them?")),
@@ -204,6 +246,27 @@ export const DashboardPage = Html.component({
                   )
                 )
               ),
+              // The "Folder chips" placement: one chip per folder, with a dot
+              // per provider inside, that narrows the board to it.
+              placement === "chips" && groups.length > 1 &&
+                h.div.class("folders").attrs({ role: "group", "aria-label": "Folders" }).children(
+                  groups.map((group) => {
+                    const verdicts = verdictsIn(group)
+                    return h.button.key(group)
+                      .class("folder-chip", verdicts.includes("silent") && "folder-chip--silent")
+                      .attrs({
+                        type: "button",
+                        "aria-pressed": folder === group ? "true" : "false",
+                        "aria-label": `${group}, ${folderSummary(verdicts)}`
+                      })
+                      .on("click", DashboardPageMessage.PickedFolder({ group }))
+                      .children(
+                        FolderIcon(h, folder === group),
+                        h.span.class("folder-chip__name").attr("title", group).children(group),
+                        folderDots(verdicts)
+                      )
+                  })
+                ),
               h.div.class("board__row", "board__columns").attr("aria-hidden", "true").children(
                 h.span("Provider"),
                 h.span("They say"),
@@ -218,18 +281,26 @@ export const DashboardPage = Html.component({
                   // Each row is its own component watching its own entries,
                   // keyed by provider id: a slow or failing row never holds
                   // up the others. Every child is also a failure boundary.
-                  rows.map((provider) =>
-                    ProviderRow(h, {
-                      key: provider.id,
-                      props: { provider },
-                      onFailure: () => DashboardPageMessage.FailedRow({ id: provider.id }),
-                      fallback: () =>
-                        h.li.class("board__row").children(
-                          h.span.class("board__provider").children(h.strong(provider.name)),
-                          h.span.class("board__say", "row__status--error").children("This row crashed")
+                  // The "Grouped board" placement heads each folder's rows
+                  // with the folder.
+                  placement === "grouped"
+                    ? groups.flatMap((group) => {
+                      const inGroup = rows.filter((provider) => provider.group === group)
+                      if (inGroup.length === 0) return []
+                      const verdicts = verdictsIn(group)
+                      return Array.prepend(
+                        inGroup.map(row),
+                        h.li.key(`folder:${group}`).class("board__folder").children(
+                          h.h3.class("board__folder-name").children(
+                            FolderIcon(h, true),
+                            group,
+                            h.span.class("visually-hidden").children(`, ${folderSummary(verdicts)}`)
+                          ),
+                          folderDots(verdicts)
                         )
+                      )
                     })
-                  )
+                    : rows.map(row)
                 )
             )
           )
