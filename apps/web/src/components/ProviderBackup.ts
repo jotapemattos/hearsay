@@ -94,7 +94,8 @@ const closed = BackupDialog.Closed()
 export const ProviderBackup = Html.component({
   name: "ProviderBackup",
   // The list as it is now, or empty when it couldn't be read.
-  props: Schema.Struct({ providers: Schema.Array(Provider) }),
+  // `importOnly` leaves Export out, where there's nothing to export.
+  props: Schema.Struct({ providers: Schema.Array(Provider), importOnly: Schema.optionalKey(Schema.Boolean) }),
   model: Schema.Struct({
     dialog: BackupDialog,
     // How a confirmed import meets the list. Set when the file is read.
@@ -177,12 +178,12 @@ export const ProviderBackup = Html.component({
     ]
 
     return h.div.class("backup").children(
-      ExportDialog(h, { key: "export", props: { providers: current } }),
-      h.button.ref(ImportButton).class("button button--plain")
+      !h.props.importOnly && ExportDialog(h, { key: "export", props: { providers: current } }),
+      h.button.ref(ImportButton).class("button", h.props.importOnly ? "button--quiet" : "button--plain")
         .attrs({ type: "button", title: "Add providers from a file you exported, or replace your list with it" })
         .disabled(dialog._tag === "Reading" || importing)
         .on("click", ProviderBackupMessage.ClickedImport())
-        .children(dialog._tag === "Reading" ? "Reading…" : "Import"),
+        .children(dialog._tag === "Reading" ? "Reading…" : h.props.importOnly ? "Import a list" : "Import"),
       AlertDialog(h, {
         props: { open: dialog._tag === "Confirming" || dialog._tag === "Problem" },
         onEmit: {

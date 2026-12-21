@@ -2,6 +2,8 @@ import { ProviderDialog } from "#components/ProviderDialog"
 import { ProviderRow, RowSkeleton } from "#components/ProviderRow"
 import { Exhibit } from "#components/Exhibit"
 import { Eyebrow } from "#components/Eyebrow"
+import { FirstRun } from "#components/FirstRun"
+import { ProviderBackup } from "#components/ProviderBackup"
 import { HeroField } from "#components/HeroField"
 import { ProbeLegend } from "#components/ProbeLegend"
 import { FolderIcon } from "#components/FolderIcon"
@@ -183,22 +185,19 @@ export const DashboardPage = Html.component({
         ),
       onSuccess: ({ value: providers }) =>
         providers.length === 0
-          ? h.section.class("band", "empty").children(
-            Eyebrow(h, 1, "Getting started"),
-            h.h2("Nothing to compare yet"),
-            h.p(
-              "hearsay puts what a status page claims next to what your own probes see. ",
-              "Add the services you depend on to get started."
-            ),
-            h.div.class("empty__actions").children(
-              h.button.class("button")
+          ? FirstRun(h, {
+            problem: model.problem,
+            actions: [
+              h.div.class("first-run__actions").children(
+                addProvider,
+                ProviderBackup(h, { key: "first-run-backup", props: { providers, importOnly: true } })
+              ),
+              h.button.class("first-run__defaults")
                 .disabled(h.isRunning(AddDefaultProviders))
                 .on("click", DashboardPageMessage.ClickedAddDefaultProviders())
-                .children("Add GitHub, npm, Vercel and others"),
-              addProvider
-            ),
-            model.problem !== null && h.p.class("form__problem").attr("role", "alert").children(model.problem)
-          )
+                .children("Or start with GitHub, npm, Vercel and others")
+            ]
+          })
           : h.div.class("dashboard").children(
             h.section.class("band", "hero").children(
               HeroField(h),
