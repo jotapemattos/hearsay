@@ -54,6 +54,9 @@
   --gap: 40px;
   --inset: max(var(--gap), calc((100cqw - var(--max)) / 2));
   --bar: 64px;
+  /* Every corner is square; only genuinely round things (status dots, the
+     live dot) keep their circle. */
+  --radius: 0;
 
   /* Motion. Things entering or answering a press use the strong ease-out:
      they move at once and settle. Colour and hover changes use plain ease. */
@@ -101,7 +104,7 @@ a {
 :where(a, button, summary, [tabindex]):focus-visible {
   outline: 2px solid var(--accent-edge);
   outline-offset: 2px;
-  border-radius: 2px;
+  border-radius: var(--radius);
 }
 
 h1,
@@ -398,165 +401,8 @@ p {
   }
 }
 
-/* Folders: every provider, filed by group. Where they show is one of three
-   placements (see placement.ts): chips above the board, a menu in the top
-   bar, or the board split by folder. */
-
-.sidebar {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.sidebar__empty {
-  margin: 0;
-  padding: 0 10px;
-  color: var(--muted);
-  font-size: 13px;
-  line-height: 18px;
-}
-
-.sidebar__section {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.sidebar__title {
-  margin: 0;
-  padding: 0 0 10px 10px;
-  color: var(--muted);
-  font-family: var(--mono);
-  font-size: 11px;
-  font-weight: 400;
-  letter-spacing: 0.08em;
-  line-height: 16px;
-  text-transform: uppercase;
-}
-
-/* The "Top bar menu" placement: a button in the top bar, and the folders
-   in a native popover under it, growing from its corner. */
-.topbar__menu {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 34px;
-  padding: 0 10px 0 12px;
-  border: 1px solid var(--line-strong);
-  border-radius: 8px;
-  color: var(--ink);
-  background: #ffffff;
-  font: inherit;
-  font-size: 13.5px;
-  font-weight: 500;
-  cursor: pointer;
-  transition:
-    background-color var(--hover) ease,
-    transform var(--press) var(--ease-out);
-}
-
-.topbar__menu .sidebar__chevron {
-  rotate: 90deg;
-}
-
-/* On a phone the button keeps only its folder and chevron. */
-@media (max-width: 640px) {
-  .topbar__menu {
-    gap: 4px;
-    padding: 0 8px;
-  }
-
-  .topbar__menu-label {
-    display: none;
-  }
-}
-
-/* On the narrowest phones the menu takes the wordmark's place; the mark
-   stays. */
-@media (max-width: 360px) {
-  .topbar__inner:has(.topbar__menu) .logo {
-    gap: 0;
-    font-size: 0;
-  }
-}
-
-.topbar__menu:active {
-  transform: scale(0.97);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .topbar__menu:hover {
-    background: var(--paper);
-  }
-}
-
-.topbar__menu:focus-visible {
-  outline: 3px solid rgb(140 196 255 / 0.45);
-  outline-offset: 2px;
-}
-
-.menu {
-  position: fixed;
-  inset: calc(var(--bar) + 6px) var(--inset) auto auto;
-  width: min(360px, calc(100vw - 32px));
-  max-height: calc(100dvh - var(--bar) - 24px);
-  margin: 0;
-  padding: 14px 6px 6px;
-  overflow: auto;
-  border: 1px solid var(--line-strong);
-  border-radius: 12px;
-  color: var(--text);
-  background: #ffffff;
-  box-shadow: 0 18px 40px -18px rgb(14 14 14 / 0.3);
-  opacity: 0;
-  transform: scale(0.96) translateY(-4px);
-  transform-origin: top right;
-  transition:
-    opacity 180ms ease,
-    transform 200ms var(--ease-out),
-    overlay 200ms allow-discrete,
-    display 200ms allow-discrete;
-}
-
-.menu:popover-open {
-  opacity: 1;
-  transform: none;
-}
-
-@starting-style {
-  .menu:popover-open {
-    opacity: 0;
-    transform: scale(0.96) translateY(-4px);
-  }
-}
-
-.menu__legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 14px;
-  margin: 10px 0 0;
-  padding: 10px 10px 4px;
-  border-top: 1px solid var(--line);
-  list-style: none;
-  color: var(--muted);
-  font-family: var(--mono);
-  font-size: 10.5px;
-  letter-spacing: 0.06em;
-  line-height: 16px;
-  text-transform: uppercase;
-}
-
-.menu__legend li {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-/* The "Folder chips" placement: a row of chips over the board, each a
-   folder with a dot per provider, pressed to narrow the board to it. */
+/* Folders: a row of chips over the board, each a folder with a dot per provider,
+   pressed to narrow the board to it. */
 .folders {
   display: flex;
   flex-wrap: wrap;
@@ -573,7 +419,7 @@ p {
   height: 34px;
   padding: 0 12px 0 10px;
   border: 1px solid var(--line-strong);
-  border-radius: 999px;
+  border-radius: var(--radius);
   color: var(--ink);
   background: #ffffff;
   font: inherit;
@@ -602,7 +448,7 @@ p {
   outline-offset: 2px;
 }
 
-.folder-chip .sidebar__folder-icon {
+.folder-chip .folder-icon {
   flex-shrink: 0;
   color: var(--muted);
 }
@@ -624,7 +470,7 @@ p {
   background: var(--ink);
 }
 
-.folder-chip[aria-pressed="true"] .sidebar__folder-icon {
+.folder-chip[aria-pressed="true"] .folder-icon {
   color: #ffffff;
 }
 
@@ -650,292 +496,7 @@ p {
   color: rgb(255 255 255 / 0.75);
 }
 
-/* The "Grouped board" placement: each folder heads its own rows. */
-.board__rows > .board__folder {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 22px var(--inset) 8px;
-  border-bottom: 1px solid var(--line);
-}
-
-.board__rows > .board__folder:first-child {
-  padding-top: 6px;
-}
-
-.band .board__folder-name {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  color: var(--ink);
-  font-family: var(--mono);
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0.06em;
-  line-height: 16px;
-  text-transform: uppercase;
-}
-
-.board__folder-name .sidebar__folder-icon {
-  flex-shrink: 0;
-  color: var(--muted);
-}
-
-/* Folders: one per group. The toggle is the folder's row; its body
-   grows from nothing to its content's height on a grid track, so no height
-   is measured. */
-.sidebar__folder {
-  display: flex;
-  flex-direction: column;
-}
-
-.sidebar__folder + .sidebar__folder {
-  margin-top: 2px;
-}
-
-.sidebar__folder-toggle {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  width: 100%;
-  min-width: 0;
-  padding: 7px 10px 7px 8px;
-  border: 0;
-  border-radius: 6px;
-  color: var(--ink);
-  background: transparent;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 18px;
-  text-align: left;
-  cursor: pointer;
-  transition:
-    background-color var(--hover) ease,
-    transform var(--press) var(--ease-out);
-}
-
-.sidebar__folder-toggle:active {
-  transform: scale(0.98);
-}
-
-/* A closed folder holding the open page says so, faintly. */
-.sidebar__folder-toggle--current {
-  background: #ffffff;
-  box-shadow: inset 0 0 0 1px var(--line);
-}
-
-.sidebar__chevron {
-  flex-shrink: 0;
-  color: var(--muted);
-  transition: transform 200ms var(--ease-out);
-}
-
-.sidebar__folder-icon {
-  flex-shrink: 0;
-  margin-left: -2px;
-  color: var(--soft);
-}
-
-.sidebar__folder--open .sidebar__chevron {
-  transform: rotate(90deg);
-}
-
-.sidebar__folder-name {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-/* The dots and the count share one cell and crossfade. */
-.sidebar__folder-aside {
-  display: grid;
-  flex-shrink: 0;
-  justify-items: end;
-  align-items: center;
-}
-
-.sidebar__folder-dots,
-.sidebar__folder-count {
-  grid-area: 1 / 1;
-  transition:
-    opacity 180ms ease,
-    transform 200ms var(--ease-out);
-}
-
-.sidebar__folder-dots {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-}
-
-.sidebar__folder-more {
-  margin-left: 2px;
-  color: var(--muted);
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 12px;
-}
-
-.sidebar__folder-count {
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 500;
-  opacity: 0;
-  transform: scale(0.9);
-}
-
-.sidebar__folder--open .sidebar__folder-dots {
-  opacity: 0;
-  transform: scale(0.9);
-}
-
-.sidebar__folder--open .sidebar__folder-count {
-  opacity: 1;
-  transform: none;
-}
-
-/* A silent outage inside a closed folder stands out: its dot is the
-   accent, a size up, with a halo. */
-.sidebar__folder-dots .verdict-silent {
-  width: 8px;
-  height: 8px;
-  box-shadow: 0 0 0 2px var(--accent-soft);
-}
-
-.sidebar__folder-body {
-  display: grid;
-  grid-template-rows: 0fr;
-  transition: grid-template-rows 240ms var(--ease-out);
-}
-
-.sidebar__folder--open .sidebar__folder-body {
-  grid-template-rows: 1fr;
-}
-
-.sidebar__folder-clip {
-  min-height: 0;
-  overflow: hidden;
-}
-
-.sidebar__folder-items {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  /* The items sit indented under the folder, on a faint guide line. */
-  margin: 2px 0 4px 14px;
-  padding: 0 0 0 8px;
-  border-left: 1px solid var(--line);
-  list-style: none;
-}
-
-/* Items slide in a few pixels, one after another, as the folder opens.
-   Closing is quicker and all at once: the folder is getting out of the
-   way. */
-.sidebar__entry {
-  opacity: 0;
-  transform: translateY(-4px);
-  transition:
-    opacity 120ms ease,
-    transform 120ms var(--ease-out);
-}
-
-.sidebar__folder--open .sidebar__entry {
-  opacity: 1;
-  transform: none;
-  transition:
-    opacity 220ms ease,
-    transform 260ms var(--ease-out);
-  transition-delay: calc(min(var(--i, 0), 8) * 30ms + 40ms);
-}
-
-.sidebar__item {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-  padding: 8px 10px;
-  border-radius: 6px;
-  color: var(--text);
-  text-decoration: none;
-  transition:
-    background-color var(--hover) ease,
-    box-shadow var(--hover) ease,
-    transform var(--press) var(--ease-out);
-}
-
-.sidebar__item:active {
-  transform: scale(0.98);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .sidebar__item:hover,
-  .sidebar__folder-toggle:hover {
-    background: rgb(0 0 0 / 0.04);
-  }
-
-  .sidebar__folder-toggle--current:hover {
-    background: #ffffff;
-  }
-}
-
-.sidebar__item:focus-visible,
-.sidebar__folder-toggle:focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: -2px;
-}
-
-.sidebar__item--silent,
-.sidebar__item--silent:hover {
-  color: var(--accent-ink);
-  background: var(--accent-soft);
-}
-
-/* The open page: an outline, so it still reads on a silent (tinted) item. */
-.sidebar__item[aria-current="page"] {
-  background: #ffffff;
-  box-shadow: inset 0 0 0 1px var(--line-strong);
-}
-
-.sidebar__item--silent[aria-current="page"] {
-  background: var(--accent-soft);
-  box-shadow: inset 0 0 0 1.5px var(--accent);
-}
-
-.sidebar__text {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  min-width: 0;
-}
-
-.sidebar__name,
-.sidebar__status {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.sidebar__name {
-  font-weight: 600;
-  line-height: 18px;
-}
-
-.sidebar__status {
-  color: var(--muted);
-  font-size: 12px;
-  line-height: 16px;
-}
-
-.sidebar__item--silent .sidebar__status {
-  color: var(--ink);
-}
-
-/* A status dot. The verdict colours are shared by the sidebar, the
+/* A status dot. The verdict colours are shared by the folder chips, the
    scoreboard and the pills in the table. */
 .dot {
   flex-shrink: 0;
@@ -963,28 +524,18 @@ p {
   background: var(--verdict);
 }
 
-/* Dev-only switches, the dataset and the folder placement, out of the way
-   at the bottom centre. */
-.dev-bar {
+/* Dev-only dataset switch, out of the way at the bottom centre. */
+.dev-toggle {
   position: fixed;
   left: 50%;
   bottom: 16px;
   translate: -50% 0;
   z-index: 3;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px;
-  width: max-content;
-  max-width: calc(100vw - 24px);
-}
-
-.dev-toggle {
   display: inline-flex;
   gap: 2px;
   padding: 3px;
   border: 1px solid var(--line-strong);
-  border-radius: 8px;
+  border-radius: var(--radius);
   background: #ffffff;
   box-shadow: 0 8px 24px rgb(0 0 0 / 0.08);
 }
@@ -992,7 +543,7 @@ p {
 .dev-toggle button {
   padding: 4px 10px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius);
   background: transparent;
   font: inherit;
   font-family: var(--mono);
@@ -1075,7 +626,7 @@ p {
   gap: 8px;
   padding: 9px 16px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius);
   color: #ffffff;
   background: var(--ink);
   font: inherit;
@@ -1151,7 +702,7 @@ p {
 .retry {
   padding: 3px 10px;
   border: 1px solid var(--line-strong);
-  border-radius: 6px;
+  border-radius: var(--radius);
   background: #ffffff;
   font: inherit;
   font-size: 12px;
@@ -1183,7 +734,7 @@ p {
   display: block;
   height: 0.9em;
   margin: 0.25em 0;
-  border-radius: 3px;
+  border-radius: var(--radius);
   background: #efebe4;
   animation: pulse 1.2s ease-in-out infinite;
 }
@@ -1250,7 +801,7 @@ p {
 /* When nothing answers, "me" takes the highlight and "them" steps back. */
 .hero__me {
   padding-inline: 0.06em;
-  border-radius: 6px;
+  border-radius: var(--radius);
   background: var(--accent-soft);
   box-shadow: inset 0 0 0 1.5px var(--accent);
 }
@@ -1272,7 +823,7 @@ p {
   margin: 0;
   padding: 6px;
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: var(--radius);
   background: rgb(255 255 255 / 0.9);
   box-shadow: 0 10px 30px -22px rgb(14 14 14 / 0.35);
 }
@@ -1284,7 +835,7 @@ p {
   gap: 16px;
   min-width: 0;
   padding: 12px 16px;
-  border-radius: 9px;
+  border-radius: var(--radius);
   transition:
     background-color 300ms ease,
     box-shadow 300ms ease;
@@ -1435,7 +986,7 @@ p {
 .tag {
   flex-shrink: 0;
   padding: 4px 8px;
-  border-radius: 3px;
+  border-radius: var(--radius);
   color: var(--accent-ink);
   background: var(--accent-soft);
   box-shadow: inset 0 0 0 1px var(--accent);
@@ -1524,7 +1075,7 @@ p {
   gap: 2px;
   padding: 3px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius);
   background: var(--paper);
   isolation: isolate;
 }
@@ -1535,7 +1086,7 @@ p {
   inset: 3px auto 3px 3px;
   z-index: -1;
   width: calc((100% - 8px) / 2);
-  border-radius: 6px;
+  border-radius: var(--radius);
   background: #ffffff;
   box-shadow: 0 0 0 1px var(--line), 0 1px 2px rgb(0 0 0 / 0.06);
   transition: transform 260ms var(--ease-out);
@@ -1548,7 +1099,7 @@ p {
 .segmented button {
   padding: 5px 12px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius);
   color: var(--muted);
   background: transparent;
   font: inherit;
@@ -1772,7 +1323,7 @@ p {
   align-items: center;
   gap: 6px;
   padding: 3px 8px 3px 7px;
-  border-radius: 3px;
+  border-radius: var(--radius);
   color: var(--verdict-ink);
   background: var(--verdict-soft);
   font-family: var(--mono);
@@ -1809,7 +1360,7 @@ p {
 
 .probe-bars__bar {
   flex: 0 0 7px;
-  border-radius: 1px;
+  border-radius: var(--radius);
   background: var(--probe);
   transition:
     height 320ms var(--ease-out),
@@ -1889,6 +1440,12 @@ p {
   overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
+  /* The clamp clips at the third line's box, and at this line height the
+     descenders of g, y and CJK hang below it. The padding gives them room,
+     short of the next line's ascenders; the negative margin keeps the
+     spacing below as it was. */
+  padding-bottom: 0.07em;
+  margin-bottom: -0.07em;
 }
 
 .pill--large {
@@ -1996,7 +1553,7 @@ p {
 }
 
 .bars__bar {
-  border-radius: 2px;
+  border-radius: var(--radius);
   background: var(--probe);
   transition: background-color 300ms ease;
 }
@@ -2151,7 +1708,7 @@ p {
 
 .log__pill {
   padding: 3px 8px;
-  border-radius: 3px;
+  border-radius: var(--radius);
   font-family: var(--mono);
   font-size: 11px;
   letter-spacing: 0.04em;
@@ -2327,7 +1884,7 @@ p {
   width: min(480px, 100%);
   padding: 28px 32px;
   border: 1px solid var(--line-strong);
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: #ffffff;
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.05), 0 24px 56px rgb(0 0 0 / 0.14);
   transition:
@@ -2389,7 +1946,7 @@ p {
   margin: -4px -6px 0 0;
   padding: 0;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius);
   color: #111111;
   background: transparent;
   cursor: pointer;
@@ -2422,7 +1979,7 @@ p {
   gap: 16px;
   padding: 16px 32px;
   border-top: 1px solid var(--line);
-  border-radius: 0 0 12px 12px;
+  border-radius: var(--radius);
   background: var(--paper);
 }
 
@@ -2483,7 +2040,7 @@ p {
   min-width: 0;
   padding: 10px 12px;
   border: 1px solid var(--line-strong);
-  border-radius: 8px;
+  border-radius: var(--radius);
   color: #111111;
   background: #ffffff;
   font: inherit;
@@ -2568,7 +2125,7 @@ p {
   gap: 2px;
   padding: 3px;
   border: 1px solid var(--line-strong);
-  border-radius: 8px;
+  border-radius: var(--radius);
   background: var(--paper);
 }
 
@@ -2578,7 +2135,7 @@ p {
   padding: 7px 14px;
   overflow: hidden;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius);
   color: var(--soft);
   background: transparent;
   font: inherit;
@@ -2675,7 +2232,6 @@ p {
 
   .popup[data-starting-style],
   .popup[data-ending-style],
-  .sidebar__entry,
   .board__rows > .board__row,
   .field__error,
   .field__check,
@@ -2686,10 +2242,6 @@ p {
 
   .probe-bars {
     clip-path: none;
-  }
-
-  .sidebar__folder-body {
-    transition: none;
   }
 }
 
