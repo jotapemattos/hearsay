@@ -1063,8 +1063,16 @@ p {
 
 /* The board */
 
+/* The rows run edge to edge under the header, which brings its own top
+   space; below the last one the board ends like any other band. */
 .board {
-  padding: 0;
+  padding: 0 0 48px;
+}
+
+@media (max-width: 900px) {
+  .board {
+    padding-bottom: 32px;
+  }
 }
 
 .board__header {
