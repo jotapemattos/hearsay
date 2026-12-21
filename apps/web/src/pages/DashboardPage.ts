@@ -18,7 +18,7 @@ import { WatchReported } from "@hearsay/core/queries/WatchReported"
 import { Array, Cause, Effect, Option, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { Command, UiSchema } from "effect/ui"
-import { Html } from "effect/ui/html"
+import { Html, HtmlCommand } from "effect/ui/html"
 import { ProviderStore } from "@hearsay/core/providers/services/ProviderStore"
 
 export const DashboardPageMessage = UiSchema.TaggedEnum({
@@ -26,6 +26,8 @@ export const DashboardPageMessage = UiSchema.TaggedEnum({
   SucceededStartOver: {},
   FailedStartOver: { message: Schema.String },
   SavedProvider: {},
+  ChangedProviders: { empty: Schema.Boolean },
+  FocusedVerdict: {},
   FailedRow: { id: Schema.String },
   PickedFilter: { filter: Schema.Literals(["all", "issues"]) },
   PickedFolder: { group: Schema.NullOr(Schema.String) }
@@ -52,6 +54,9 @@ export class StartOver extends Command.Service<StartOver>()(
   )
 }
 
+// The verdict's heading, where focus goes when the first providers arrive.
+const VerdictTitle = Html.ref("DashboardPage.verdict", "h1")
+
 const providersOf = (result: AsyncResult.AsyncResult<ReadonlyArray<Provider>, ProviderStoreError>) =>
   AsyncResult.isSuccess(result) ? result.value : []
 
@@ -63,11 +68,20 @@ export const DashboardPage = Html.component({
     // problem.
     filter: Schema.Literals(["all", "issues"]),
     // The folder the chips narrow the board to, or null for every folder.
-    group: Schema.NullOr(Schema.String)
+    group: Schema.NullOr(Schema.String),
+    // Whether the list was last seen empty, on the first-run page.
+    firstRun: Schema.Boolean
   }),
   message: DashboardPageMessage,
   queries: {
-    providers: { query: ListProviders, args: () => ({}) },
+    providers: {
+      query: ListProviders,
+      args: () => ({}),
+      onChange: (result) =>
+        AsyncResult.isSuccess(result)
+          ? DashboardPageMessage.ChangedProviders({ empty: result.value.length === 0 })
+          : undefined
+    },
     // The same entries the rows watch: reading them here starts nothing new.
     // They feed the strip above the rows.
     reported: {
@@ -83,13 +97,22 @@ export const DashboardPage = Html.component({
     }
   }
 }).make({
-  init: () => ({ problem: null, filter: "all" as const, group: null }),
+  init: () => ({ problem: null, filter: "all" as const, group: null, firstRun: false }),
   update: {
     ClickedStartOver: ($) => $.evolve({ problem: null }).run(StartOver.make({})),
     SucceededStartOver: ($) => $.model,
     FailedStartOver: ($, { message }) => $.evolve({ problem: message }),
     // The list refetches by itself: `SaveProvider` invalidates it.
     SavedProvider: ($) => $.model,
+    // Adding or importing from the first-run page takes that page, and the
+    // button focus would return to, with it.
+    ChangedProviders: ($, { empty }) =>
+      empty
+        ? $.evolve({ firstRun: true })
+        : $.model.firstRun
+        ? $.evolve({ firstRun: false }).run(HtmlCommand.focus(VerdictTitle, () => DashboardPageMessage.FocusedVerdict()))
+        : $.model,
+    FocusedVerdict: ($) => $.model,
     // A row whose own code fails shows its fallback; nothing else changes.
     FailedRow: ($) => $.model,
     PickedFilter: ($, { filter }) => $.evolve({ filter }),
@@ -198,7 +221,7 @@ export const DashboardPage = Html.component({
               HeroField(h),
               h.div.class("hero__text").children(
                 Eyebrow(h, 1, "The verdict"),
-                h.h1.class("hero__title").children("Is it ", h.span.class(itsMe && "hero__me").children("me"), ", or", h.br, "is it ", h.span.class("hero__them").children("them?")),
+                h.h1.class("hero__title").ref(VerdictTitle).attr("tabindex", "-1").children("Is it ", h.span.class(itsMe && "hero__me").children("me"), ", or", h.br, "is it ", h.span.class("hero__them").children("them?")),
                 h.p.class("hero__answer").attr("role", "status").children(headline(summaries, itsMe))
               ),
               // The count beside the verdict, one line per kind of answer.

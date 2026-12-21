@@ -181,6 +181,9 @@ layer(FirstVisitTest, { buildPerTest: true })("App on a first visit", (it) => {
       yield* play.expect(HtmlLocator.role("link", { name: "Claude" })).toExist()
       yield* play.expect(HtmlLocator.role("link", { name: "Cloudflare" })).toBeAbsent()
       yield* play.expect(HtmlLocator.role("dialog")).toBeAbsent()
+      // The button that opened it left with the first-run page, so focus
+      // goes to the verdict.
+      yield* play.expect(HtmlLocator.role("heading", { level: 1 })).toBeFocused()
       // With something on the list, adding goes straight to the form. The
       // top bar and the footer both offer it again.
       yield* play.expect(addProvider).toHaveCount(2)
@@ -195,6 +198,7 @@ layer(FirstVisitTest, { buildPerTest: true })("App on a first visit", (it) => {
       yield* play.click(button("Add your own"))
       yield* play.expect(HtmlLocator.role("dialog", { name: "Add a provider" })).toExist()
       yield* play.expect(checkbox("GitHub")).toBeAbsent()
+      yield* play.expect(HtmlLocator.role("textbox", { name: "Name" })).toBeFocused()
       const store = yield* KeyValueStore.KeyValueStore
       assert.isUndefined(yield* store.get("hearsay/providers"))
     }))
