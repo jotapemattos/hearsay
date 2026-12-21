@@ -257,7 +257,8 @@ p {
 }
 
 /* Export and Import are quiet, set apart from adding by a short rule. A
-   phone's top bar has no room for them. */
+   phone's top bar has no room for their buttons; their dialogs stay
+   drawn, so one open while the window narrows stays open. */
 .topbar__backup {
   display: flex;
   align-items: center;
@@ -267,7 +268,8 @@ p {
   border-right: 1px solid var(--line);
 }
 
-.topbar__backup .button {
+.topbar__backup > .button,
+.topbar__backup > .dialog-anchor > .button {
   padding-inline: 12px;
   color: var(--soft);
   font-weight: 500;
@@ -275,6 +277,11 @@ p {
 
 @media (max-width: 640px) {
   .topbar__backup {
+    display: contents;
+  }
+
+  .topbar__backup > .button,
+  .topbar__backup > .dialog-anchor > .button {
     display: none;
   }
 }
@@ -1987,6 +1994,230 @@ p {
   background: var(--paper);
 }
 
+/* The export dialog: a header, a bar with the master checkbox and the
+   count, the providers by folder in a list that scrolls on its own, and
+   the footer. The dialog never outgrows the screen; the list gives way. */
+.popup--export {
+  display: flex;
+  flex-direction: column;
+  width: min(620px, 100%);
+  max-height: calc(100dvh - 48px);
+}
+
+.popup--export .popup__header {
+  padding-bottom: 20px;
+}
+
+.export__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 32px 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.export__count {
+  flex-shrink: 0;
+  margin: 0;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+  line-height: 16px;
+  text-transform: uppercase;
+}
+
+.export__list {
+  flex: 1 1 auto;
+  min-height: 120px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* Tabbing upward stops a focused row from hiding under its folder. */
+  scroll-padding-top: 44px;
+  padding-bottom: 8px;
+}
+
+.export__folder + .export__folder {
+  border-top: 1px solid var(--line);
+}
+
+.export__providers {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A row is the checkbox's label: a press anywhere on it toggles it. */
+.export__row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 10px 32px;
+  cursor: pointer;
+  transition: background-color var(--hover) ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .export__row--folder:hover,
+  .export__row--provider:hover {
+    background: var(--accent-tint);
+  }
+}
+
+.export__row--all {
+  padding: 0;
+}
+
+.export__row--all:has(.check:focus-visible),
+.export__row:has(.check:focus-visible) {
+  background: var(--accent-tint);
+}
+
+/* Each folder's row stays in view while its providers scroll under it. */
+.export__row--folder {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding-block: 12px;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink);
+  background: var(--paper);
+}
+
+.export__row--folder .folder-icon {
+  flex-shrink: 0;
+  color: var(--soft);
+}
+
+.export__row--provider {
+  align-items: flex-start;
+  padding-left: 60px;
+}
+
+.export__row--provider .check {
+  margin-top: 1px;
+}
+
+.export__label {
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
+.export__row--folder .export__label {
+  flex: 1 1 auto;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.export__row--all .export__label {
+  font-size: 13px;
+}
+
+.export__tally {
+  flex-shrink: 0;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+  line-height: 16px;
+}
+
+.export__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.export__row--provider .export__label {
+  font-weight: 500;
+}
+
+.export__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.export__host {
+  max-width: 100%;
+  overflow: hidden;
+  font-family: var(--mono);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* A row that's left out fades back, so what goes in the file reads first. */
+.export__row--provider:has(.check[data-unchecked]) .export__text {
+  opacity: 0.5;
+}
+
+.export__text {
+  transition: opacity var(--hover) ease;
+}
+
+.popup--export .popup__footer .field__hint {
+  margin: 0;
+}
+
+/* The kit's checkbox: a square box, inked when ticked or mixed. */
+.check {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 1.5px solid var(--ink);
+  border-radius: var(--radius);
+  color: #ffffff;
+  background: #ffffff;
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    transform var(--press) var(--ease-out);
+}
+
+.check:active:not(:disabled) {
+  transform: scale(0.9);
+}
+
+.check[data-checked],
+.check[data-indeterminate] {
+  background: var(--ink);
+}
+
+.check:focus-visible {
+  outline: 2px solid var(--accent-edge);
+  outline-offset: 2px;
+}
+
+.check:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.check__mark {
+  display: grid;
+  place-items: center;
+}
+
+.check__mark[data-unchecked] {
+  visibility: hidden;
+}
+
 .backdrop[data-starting-style],
 .backdrop[data-ending-style],
 .popup[data-starting-style],
@@ -2237,6 +2468,7 @@ p {
 
   .popup[data-starting-style],
   .popup[data-ending-style],
+  .check:active:not(:disabled),
   .board__rows > .board__row,
   .field__error,
   .field__check,
@@ -2290,6 +2522,30 @@ p {
   .popup__footer {
     flex-wrap: wrap;
     padding: 14px 20px;
+  }
+
+  .popup--export {
+    max-height: calc(100dvh - 24px);
+  }
+
+  .export__bar {
+    padding-inline: 20px;
+  }
+
+  .export__row {
+    padding-inline: 20px;
+  }
+
+  .export__row--all {
+    padding: 0;
+  }
+
+  .export__row--provider {
+    padding-left: 50px;
+  }
+
+  .popup--export .popup__footer .field__hint:empty {
+    display: none;
   }
 
   .popup__footer .form__problem:empty {

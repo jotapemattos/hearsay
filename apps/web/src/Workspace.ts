@@ -1,5 +1,6 @@
 import { LogoMark } from "#components/Logo"
-import { ExportProviders, ImportProviders, ProviderBackup } from "#components/ProviderBackup"
+import { ExportProviders } from "#components/ExportDialog"
+import { ImportProviders, ProviderBackup } from "#components/ProviderBackup"
 import { ProviderDialog, SaveProvider } from "#components/ProviderDialog"
 import { RemoveProvider } from "#components/RemoveProviderDialog"
 import { Dataset } from "@hearsay/core/datasets/Dataset"
@@ -43,7 +44,7 @@ const WorkspaceNoDeps = Html.component({
               )
             ),
           h.div.class("topbar__actions").children(
-            ProviderBackup(h, { key: "backup", props: { count: providers.length } }),
+            ProviderBackup(h, { key: "backup", props: { providers } }),
             // The list refetches by itself once saved: `SaveProvider`
             // invalidates it.
             ProviderDialog(h, {
