@@ -5,7 +5,7 @@ import { Array, Duration, Effect, Schema } from "effect"
 import { Command, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { AppRoute } from "../routes.ts"
-import { installCommand, site } from "../site.ts"
+import { installCommand, releasesUrl, site } from "../site.ts"
 import { LogoMark } from "./Logo.ts"
 import { ProviderBackup } from "./ProviderBackup.ts"
 import { ProviderDialog } from "./ProviderDialog.ts"
@@ -134,9 +134,17 @@ export const Footer = Html.component({
             )
           ),
           h.p.class("footer__note").children(
-            `Needs ${site.tuiRuntime}. `,
+            `With ${site.tuiRuntime}. `,
             External(h, site.npmUrl, "npm")
-          )
+          ),
+          // Only once the repository is public: until then the link would
+          // be a 404.
+          site.repoUrl !== null &&
+            h.p.class("footer__note").children(
+              "No Bun? ",
+              External(h, releasesUrl(site.repoUrl), "Download a binary"),
+              " for macOS, Linux or Windows."
+            )
         ),
         h.section.class("footer__col").attr("aria-labelledby", ids.data).children(
           heading(ids.data, "Where it comes from"),
@@ -155,7 +163,7 @@ export const Footer = Html.component({
         h.p.class("footer__base-links").children(
           "Built on ",
           External(h, site.effectUrl, "Effect UI"),
-          site.sourceUrl !== null && External(h, site.sourceUrl, "Source")
+          site.repoUrl !== null && External(h, site.repoUrl, "Source")
         )
       ),
       h.div.class("footer__mark").attr("aria-hidden", "true").children(h.span("hearsay"))
