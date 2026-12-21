@@ -1230,6 +1230,17 @@ p {
   font-size: inherit;
 }
 
+/* The probe key starts where the bars do and may run past their column. The
+   extra class keeps it shown where the narrower board drops its last cells. */
+.board__row.board__columns > .legend {
+  display: flex;
+  grid-column: 3 / -1;
+}
+
+.board__columns {
+  row-gap: 6px;
+}
+
 .board__rows {
   margin: 0;
   padding: 0;

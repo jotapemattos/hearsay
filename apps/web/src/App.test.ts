@@ -96,6 +96,14 @@ layer(AppTest, { buildPerTest: true })("App", (it) => {
       yield* play.expect(Locator.text("Nobody else has a problem right now.")).toExist()
     }))
 
+  it.effect("keys the colours of the board's probe bars", () =>
+    Effect.gen(function*() {
+      const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
+      const legend = HtmlLocator.role("list", { name: "Legend" })
+      yield* play.expect(Locator.inside(legend, Locator.tag("li"))).toHaveCount(3)
+      yield* play.expect(Locator.text("slow > 1s")).toExist()
+    }))
+
   it.effect("links each row to its provider's page", () =>
     Effect.gen(function*() {
       const play = yield* HtmlPlay.make(App, Router.props(AppRoute))

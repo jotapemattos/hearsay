@@ -2,6 +2,7 @@ import { probeLabel, Testimony } from "#components/Exhibit"
 import { ProviderDialog } from "#components/ProviderDialog"
 import { RemoveProviderDialog } from "#components/RemoveProviderDialog"
 import { Eyebrow } from "#components/Eyebrow"
+import { ProbeLegend } from "#components/ProbeLegend"
 import { type Bar, TimelineAxis, TimelineBars } from "#components/TimelineBars"
 import {
   count,
@@ -24,7 +25,7 @@ import { probeInterval, WatchProbes } from "@hearsay/core/queries/WatchProbes"
 import { reportedInterval, WatchReported } from "@hearsay/core/queries/WatchReported"
 import { summarize, verdictLabels, verdictOf } from "@hearsay/core/summary"
 import { outageSince, shortTimeLabel, theySay, weSee } from "@hearsay/core/testimony"
-import { Array, Duration, Schema } from "effect"
+import { Array, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { Command, Head, Router, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
@@ -207,11 +208,7 @@ export const ProviderPage = Html.component({
             Eyebrow(h, 2, "Timeline"),
             h.h3.attr("id", h.id("timeline")).children(`Last ${count(observed.probes.length || reported.samples.length, "check")}`)
           ),
-          h.ul.class("legend").attr("aria-label", "Legend").children(
-            h.li.children(h.span.class("legend__swatch", "bars__bar--ok"), "ok"),
-            h.li.children(h.span.class("legend__swatch", "bars__bar--slow"), `slow > ${intervalLabel(Duration.millis(slowLatencyMillis))}`),
-            h.li.children(h.span.class("legend__swatch", "bars__bar--failed"), "failed")
-          )
+          ProbeLegend(h)
         ),
         // With probes, the claims line up under them, one per probe. Without,
         // the page's own reads are all there is.
