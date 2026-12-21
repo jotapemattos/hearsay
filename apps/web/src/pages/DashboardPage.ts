@@ -3,7 +3,7 @@ import { ProviderRow, RowSkeleton } from "#components/ProviderRow"
 import { Exhibit } from "#components/Exhibit"
 import { Eyebrow } from "#components/Eyebrow"
 import { HeroField } from "#components/HeroField"
-import { FolderIcon } from "#components/Sidebar"
+import { FolderIcon } from "#components/FolderIcon"
 import { type Provider, ProvidersTag, type ProviderStoreError, statusPageOf } from "@hearsay/core/domain/Provider"
 import { latestReport, looksLikeItsMe } from "@hearsay/core/domain/Signals"
 import { summarize, type Verdict, verdictOf } from "@hearsay/core/summary"
@@ -17,7 +17,6 @@ import { AsyncResult } from "effect/reactivity"
 import { Command, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { defaultProviders, ProviderStore } from "@hearsay/core/providers/services/ProviderStore"
-import { Placement } from "../placement.ts"
 
 export const DashboardPageMessage = UiSchema.TaggedEnum({
   ClickedAddDefaultProviders: {},
@@ -54,9 +53,6 @@ const providersOf = (result: AsyncResult.AsyncResult<ReadonlyArray<Provider>, Pr
 
 export const DashboardPage = Html.component({
   name: "DashboardPage",
-  // Where the provider folders live: chips above the board, a menu in the
-  // top bar (nothing here), or the board itself split by folder.
-  props: Schema.Struct({ placement: Placement }),
   model: Schema.Struct({
     problem: Schema.NullOr(Schema.String),
     // Which rows the board shows: every provider, or only those with a
@@ -122,11 +118,10 @@ export const DashboardPage = Html.component({
         ? [{ provider: summary.provider, status: report.status, observed }]
         : []
     })[0]
-    const { placement } = h.props
     // A folder picked from the chips that has since gone counts as none.
-    const folder = placement === "chips" && model.group !== null && groups.includes(model.group) ? model.group : null
+    const folder = model.group !== null && groups.includes(model.group) ? model.group : null
     // The board shows everyone else, all of them or only the troubled, and
-    // with the chips, only the picked folder.
+    // only the picked folder if there is one.
     const rows = summaries.filter((summary) =>
       summary.provider.id !== exhibit?.provider.id &&
       (model.filter === "all" || !["operational", "loading"].includes(verdictOf(summary))) &&
@@ -246,9 +241,9 @@ export const DashboardPage = Html.component({
                   )
                 )
               ),
-              // The "Folder chips" placement: one chip per folder, with a dot
-              // per provider inside, that narrows the board to it.
-              placement === "chips" && groups.length > 1 &&
+              // The folders: one chip per folder, with a dot per provider
+              // inside, that narrows the board to it.
+              groups.length > 1 &&
                 h.div.class("folders").attrs({ role: "group", "aria-label": "Folders" }).children(
                   groups.map((group) => {
                     const verdicts = verdictsIn(group)
@@ -281,26 +276,7 @@ export const DashboardPage = Html.component({
                   // Each row is its own component watching its own entries,
                   // keyed by provider id: a slow or failing row never holds
                   // up the others. Every child is also a failure boundary.
-                  // The "Grouped board" placement heads each folder's rows
-                  // with the folder.
-                  placement === "grouped"
-                    ? groups.flatMap((group) => {
-                      const inGroup = rows.filter((provider) => provider.group === group)
-                      if (inGroup.length === 0) return []
-                      const verdicts = verdictsIn(group)
-                      return Array.prepend(
-                        inGroup.map(row),
-                        h.li.key(`folder:${group}`).class("board__folder").children(
-                          h.h3.class("board__folder-name").children(
-                            FolderIcon(h, true),
-                            group,
-                            h.span.class("visually-hidden").children(`, ${folderSummary(verdicts)}`)
-                          ),
-                          folderDots(verdicts)
-                        )
-                      )
-                    })
-                    : rows.map(row)
+                  rows.map(row)
                 )
             )
           )
