@@ -42,6 +42,10 @@ describe("ProviderBackup", () => {
       assert.deepStrictEqual(s.model.dialog, BackupDialog.Reading({ name: "backup.json" }))
       s.resolve(ReadProviderFile, ProviderBackupMessage.ReadProviderFile({ name: "backup.json", providers: [fly] }))
       assert.deepStrictEqual(s.model.dialog, BackupDialog.Confirming({ name: "backup.json", providers: [fly] }))
+      // A list with something on it gets both ways to import, defaulting to
+      // Add for a smaller file.
+      assert.isTrue(s.model.choices)
+      assert.strictEqual(s.model.mode, "add")
       s.send(ProviderBackupMessage.ClickedConfirmImport())
         .expectExact(ImportProviders.make({ providers: [fly], mode: "add" }))
         .resolve(ImportProviders, ProviderBackupMessage.SucceededImportProviders())
@@ -79,7 +83,11 @@ describe("ProviderBackup", () => {
     Effect.gen(function*() {
       const s = yield* Story.make(ProviderBackup, { providers: [] })
       s.send(ProviderBackupMessage.ReadProviderFile({ name: "backup.json", providers: [fly] }))
-        .send(ProviderBackupMessage.PickedImportMode({ mode: "replace" }))
+      // Nothing to add to or replace: the file becomes the list, so the
+      // dialog asks nothing.
+      assert.isFalse(s.model.choices)
+      assert.strictEqual(s.model.mode, "replace")
+      s.send(ProviderBackupMessage.PickedImportMode({ mode: "replace" }))
         .send(ProviderBackupMessage.ClickedConfirmImport())
         .expectExact(ImportProviders.make({ providers: [fly], mode: "replace" }))
         .resolve(ImportProviders, ProviderBackupMessage.FailedImportProviders({ message: "Storage is full" }))
@@ -120,6 +128,23 @@ layer(BackupPlayTest, { buildPerTest: true })("ProviderBackup in a Play", (it) =
 
       yield* play.click(HtmlLocator.role("button", { name: "Add to my list" }))
       assert.deepStrictEqual(yield* store.list, [github, { ...fly, name: "Fly.io Inc" }, vercel])
+    }))
+
+  it.effect("keeps both choices when an add fails on an unreadable list, so Replace can recover it", () =>
+    Effect.gen(function*() {
+      const kv = yield* KeyValueStore.KeyValueStore
+      yield* kv.set("hearsay/providers", "{corrupt")
+      const play = yield* HtmlPlay.make(ProviderBackup, { providers: [github, fly, vercel] })
+      yield* play.click(HtmlLocator.role("button", { name: "Import" }))
+      yield* TestFiles.choose([exported([fly])])
+      yield* play.click(radio(/^Add to my list/))
+      yield* play.click(HtmlLocator.role("button", { name: "Add to my list" }))
+      yield* play.expect(HtmlLocator.role("alert")).toHaveText("Couldn't read the saved providers. It isn't JSON.")
+      yield* play.expect(radio(/^Replace my list/)).toExist()
+      yield* play.click(radio(/^Replace my list/))
+      yield* play.click(HtmlLocator.role("button", { name: "Replace my list" }))
+      assert.deepStrictEqual(yield* (yield* ProviderStore).list, [fly])
+      assert.strictEqual(yield* kv.get("hearsay/providers-unreadable"), "{corrupt")
     }))
 
   it.effect("replaces the list with the file when Replace is picked, and counts what goes", () =>

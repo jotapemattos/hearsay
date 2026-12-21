@@ -99,11 +99,15 @@ export const ProviderBackup = Html.component({
     dialog: BackupDialog,
     // How a confirmed import meets the list. Set when the file is read.
     mode: ImportMode,
+    // Whether the dialog offers both ways to import. Decided when the file
+    // is read, because a list that can't be read later looks empty: the
+    // choice stays, so replacing can still recover it.
+    choices: Schema.Boolean,
     problem: Schema.NullOr(Schema.String)
   }),
   message: ProviderBackupMessage
 }).make({
-  init: () => ({ dialog: closed, mode: "replace" as const, problem: null }),
+  init: () => ({ dialog: closed, mode: "replace" as const, choices: false, problem: null }),
   update: {
     // A button opens the picker: it reads and focuses like the buttons
     // beside it.
@@ -116,11 +120,13 @@ export const ProviderBackup = Html.component({
         ? $.model
         : $.evolve({ dialog: BackupDialog.Reading({ name: file.name }) }).run(ReadProviderFile.make({ file })),
     // A file smaller than the list is most likely a selection, so adding is
-    // where the dialog starts; the user can pick the other way.
+    // where the dialog starts; the user can pick the other way. A list with
+    // nothing on it makes the two the same, so it asks nothing.
     ReadProviderFile: ($, { name, providers }) =>
       $.evolve({
         dialog: BackupDialog.Confirming({ name, providers }),
         mode: defaultImportMode($.props.providers, providers),
+        choices: $.props.providers.length > 0,
         problem: null
       }),
     RejectedProviderFile: ($, { name, message }) =>
@@ -201,7 +207,7 @@ export const ProviderBackup = Html.component({
                   ],
                   Confirming: ({ name, providers }) => [
                     parts.title(h.h2).children(`Import ${count(providers.length, "provider")}?`),
-                    ...(current.length === 0
+                    ...(!model.choices
                       ? [parts.description(h.p.class("muted")).children(
                         `The ${count(providers.length, "provider")} in ${name} become your list.`
                       )]
@@ -231,7 +237,7 @@ export const ProviderBackup = Html.component({
                     model.problem !== null && h.p.class("form__problem").attr("role", "alert").children(model.problem),
                     h.div.class("form__actions").children(
                       parts.initialFocus(parts.close(h.button.class("button button--quiet"))).children("Cancel"),
-                      current.length === 0
+                      !model.choices
                         ? confirm.children(importing ? "Importing…" : "Import")
                         : confirm.children(
                           importing ? "Importing…" : model.mode === "add" ? "Add to my list" : "Replace my list"
