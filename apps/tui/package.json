@@ -1,26 +1,58 @@
 {
-  "name": "@hearsay/tui",
-  "version": "0.0.0",
-  "private": true,
+  "name": "@jotapemattos/hearsay",
+  "version": "0.1.0",
+  "description": "Is it me, or is it them? Vendor status pages next to your own probes, in the terminal.",
+  "keywords": [
+    "status",
+    "statuspage",
+    "uptime",
+    "monitoring",
+    "tui",
+    "effect"
+  ],
+  "license": "MIT",
+  "author": "João Pedro Mattos",
+  "homepage": "https://github.com/jotapemattos/hearsay#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jotapemattos/hearsay.git",
+    "directory": "apps/tui"
+  },
+  "bugs": "https://github.com/jotapemattos/hearsay/issues",
   "type": "module",
+  "bin": {
+    "hearsay": "dist/hearsay.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "bun": ">=1.3.13"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "imports": {
     "#components/*": "./src/components/*.ts"
   },
   "scripts": {
     "start": "bun src/main.ts",
+    "build": "bun build src/main.ts --target bun --external @opentui/core --outfile dist/hearsay.js",
+    "build:binaries": "bun scripts/buildBinaries.ts",
+    "prepack": "bun run build",
     "check": "tsc",
     "test": "vitest run",
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@effect/platform-bun": "4.2.1",
-    "@effect/ui-opentui": "4.2.1",
-    "@hearsay/core": "workspace:*",
-    "@opentui/core": "0.9.18",
-    "effect": "4.2.1"
+    "@opentui/core": "0.9.18"
   },
   "devDependencies": {
+    "@effect/platform-bun": "4.2.1",
+    "@effect/ui-opentui": "4.2.1",
     "@effect/vitest": "4.2.1",
+    "@hearsay/core": "workspace:*",
+    "effect": "4.2.1",
     "vitest": "5.1.2"
   }
 }

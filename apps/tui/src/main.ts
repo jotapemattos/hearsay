@@ -1,3 +1,4 @@
+#!/usr/bin/env bun
 import { BunRuntime, BunServices } from "@effect/platform-bun"
 import { OpenTuiHost } from "@effect/ui-opentui"
 import { Dataset } from "@hearsay/core/datasets/Dataset"
@@ -6,6 +7,7 @@ import { Argument, Command, Flag } from "effect/cli"
 import { FetchHttpClient } from "effect/http"
 import { KeyValueStore } from "effect/persistence"
 import { RouterStack } from "effect/ui"
+import packageJson from "../package.json" with { type: "json" }
 import { App } from "./App.ts"
 import { AppRoute } from "./routes.ts"
 
@@ -54,7 +56,7 @@ const storage = Layer.unwrap(Effect.gen(function*() {
 // The platform Layers: Bun's fetch for status pages and probes, and a
 // file-backed store for the providers.
 hearsay.pipe(
-  Command.run({ version: "0.0.0" }),
+  Command.run({ version: packageJson.version }),
   Effect.provide(Layer.mergeAll(FetchHttpClient.layer, storage).pipe(Layer.provideMerge(BunServices.layer))),
   BunRuntime.runMain
 )
