@@ -1,6 +1,7 @@
 // What the footer says about hearsay itself, in one place so it's easy to
-// change. `sourceUrl` stays null while the repository is private; set it to
-// the repository's URL and the footer links to it.
+// change. `repoUrl` stays null while the repository is private: a visitor
+// would get a 404. Set it to the repository's URL once it's public, and the
+// footer links to the source and to the release binaries together.
 export interface Site {
   readonly author: string
   readonly year: number
@@ -9,7 +10,7 @@ export interface Site {
   readonly tuiRuntime: string
   readonly npmUrl: string
   readonly effectUrl: string
-  readonly sourceUrl: string | null
+  readonly repoUrl: string | null
 }
 
 export const site: Site = {
@@ -20,7 +21,11 @@ export const site: Site = {
   tuiRuntime: "Bun 1.3.13 or newer",
   npmUrl: "https://www.npmjs.com/package/@jotapemattos/hearsay",
   effectUrl: "https://effect.website",
-  sourceUrl: null
+  repoUrl: null
 }
 
 export const installCommand = `bunx ${site.tuiPackage}`
+
+// The newest GitHub Release, which carries standalone binaries for macOS,
+// Linux and Windows with Bun built in.
+export const releasesUrl = (repoUrl: string): string => `${repoUrl}/releases/latest`
