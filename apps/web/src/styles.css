@@ -2218,6 +2218,114 @@ p {
   visibility: hidden;
 }
 
+/* The import dialog's two ways a file can meet the list: a card each, with
+   what it would do to the list under it. */
+.import-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 0 24px;
+}
+
+.import-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: #ffffff;
+  cursor: pointer;
+  transition:
+    border-color var(--hover) ease,
+    box-shadow var(--hover) ease,
+    background-color var(--hover) ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .import-choice:hover {
+    border-color: var(--ink);
+  }
+}
+
+.import-choice:has([data-checked]) {
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+
+.import-choice:has([data-checked]) .import-choice__counts {
+  color: var(--ink);
+}
+
+.import-choice__text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.import-choice__title {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.import-choice__detail {
+  color: var(--soft);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.import-choice__counts {
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  line-height: 16px;
+  text-transform: uppercase;
+}
+
+/* The kit's radio: a square with an inked inner square when picked. */
+.radio {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  padding: 0;
+  border: 1.5px solid var(--ink);
+  border-radius: var(--radius);
+  background: #ffffff;
+  cursor: pointer;
+  transition: transform var(--press) var(--ease-out);
+}
+
+.radio:active:not(:disabled) {
+  transform: scale(0.9);
+}
+
+.radio:focus-visible {
+  outline: 2px solid var(--accent-edge);
+  outline-offset: 2px;
+}
+
+.radio:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.radio__dot {
+  display: block;
+  width: 7px;
+  height: 7px;
+  background: var(--ink);
+}
+
+.radio__dot[data-unchecked] {
+  visibility: hidden;
+}
+
 .backdrop[data-starting-style],
 .backdrop[data-ending-style],
 .popup[data-starting-style],
@@ -2469,6 +2577,7 @@ p {
   .popup[data-starting-style],
   .popup[data-ending-style],
   .check:active:not(:disabled),
+  .radio:active:not(:disabled),
   .board__rows > .board__row,
   .field__error,
   .field__check,
