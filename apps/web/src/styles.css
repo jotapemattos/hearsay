@@ -138,7 +138,11 @@ p {
    width belongs to the page, and the column inside it sets the measure.
    The shell is the size container the inset is measured against. */
 
+/* A column whose page grows, so the footer ends at the window's bottom
+   edge even when the page is short. */
 .shell {
+  display: flex;
+  flex-direction: column;
   min-height: 100vh;
   container-type: inline-size;
 }
@@ -259,7 +263,7 @@ p {
 /* Export and Import are quiet, set apart from adding by a short rule. A
    phone's top bar has no room for their buttons; their dialogs stay
    drawn, so one open while the window narrows stays open. */
-.topbar__backup {
+.topbar .backup {
   display: flex;
   align-items: center;
   gap: 2px;
@@ -268,26 +272,27 @@ p {
   border-right: 1px solid var(--line);
 }
 
-.topbar__backup > .button,
-.topbar__backup > .dialog-anchor > .button {
+.topbar .backup > .button,
+.topbar .backup > .dialog-anchor > .button {
   padding-inline: 12px;
   color: var(--soft);
   font-weight: 500;
 }
 
 @media (max-width: 640px) {
-  .topbar__backup {
+  .topbar .backup {
     display: contents;
   }
 
-  .topbar__backup > .button,
-  .topbar__backup > .dialog-anchor > .button {
+  .topbar .backup > .button,
+  .topbar .backup > .dialog-anchor > .button {
     display: none;
   }
 }
 
 .page {
   display: flex;
+  flex: 1;
   flex-direction: column;
   min-width: 0;
 }
@@ -2550,6 +2555,386 @@ p {
   from {
     opacity: 0;
     transform: translateY(6px);
+  }
+}
+
+/* Footer: the page's last band. On a short page the shell's flex pushes it
+   to the window's bottom edge, so it never floats mid-screen. On a tall
+   enough window it waits under the page, pinned to the bottom, and the page
+   lifts off it as you scroll to the end. The wordmark under it is set huge
+   and cut off by the window, over the hero's dot grid. */
+
+.footer {
+  position: relative;
+  overflow: clip;
+  isolation: isolate;
+  padding: 64px var(--inset) 0;
+  border-top: 1px solid var(--line);
+  background: var(--paper);
+}
+
+/* The hero's dot field, still: same pitch and ink, fading out upwards. */
+.footer::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  background-image: radial-gradient(rgb(14 14 14 / 0.14) 1px, transparent 1.4px);
+  background-size: 22px 22px;
+  background-position: center bottom;
+  mask-image: linear-gradient(to bottom, transparent 25%, #000000 85%);
+  pointer-events: none;
+}
+
+.footer__grid {
+  display: grid;
+  /* The terminal column is as wide as its install line, so the command
+     never truncates; the others share what's left. */
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr) max-content minmax(0, 1.1fr);
+  gap: 40px 48px;
+}
+
+.footer__brand .logo {
+  width: fit-content;
+}
+
+.footer__tagline {
+  margin: 18px 0 6px;
+  color: var(--ink);
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 26px;
+}
+
+.footer__lede {
+  max-width: 22rem;
+  margin: 0;
+  color: var(--body);
+  font-size: 14px;
+  line-height: 21px;
+}
+
+.footer__col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+/* The column labels read like the page's eyebrows: mono caps, muted. */
+.footer__title {
+  margin: 6px 0 14px;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  line-height: 16px;
+  text-transform: uppercase;
+}
+
+.footer__text {
+  max-width: 19rem;
+  margin: 0 0 14px;
+  color: var(--body);
+  line-height: 21px;
+}
+
+/* Add, Export and Import, as a quiet stack of text buttons. */
+.footer__actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  margin-left: -10px;
+}
+
+.footer__actions .backup {
+  display: contents;
+}
+
+.footer__actions .button {
+  padding: 5px 10px;
+  color: var(--ink);
+  background: transparent;
+  font-weight: 500;
+}
+
+.footer__actions .button svg {
+  display: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .footer__actions .button:hover:not(:disabled) {
+    background: rgb(14 14 14 / 0.05);
+  }
+}
+
+/* The install line: a terminal prompt with its copy button attached. When
+   the column is too narrow for both, the button drops under the line
+   instead of cutting the command short; its hairlines are shadows, so they
+   fall on whichever side meets the line. */
+.install {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  max-width: 100%;
+  border: 1px solid var(--line-strong);
+  background: #ffffff;
+}
+
+.install__line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 0 auto;
+  min-width: 0;
+  padding: 9px 12px;
+  overflow-x: auto;
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 12.5px;
+  line-height: 18px;
+  white-space: nowrap;
+  scrollbar-width: none;
+}
+
+.install__prompt {
+  color: var(--faint);
+  user-select: none;
+}
+
+/* The two faces share one cell, so the button keeps its width when its
+   label changes, and they cross-fade with a touch of blur. */
+.install__copy {
+  display: grid;
+  flex: 1 0 auto;
+  place-items: center;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 0;
+  box-shadow: -1px 0 0 var(--line-strong), 0 -1px 0 var(--line-strong);
+  color: var(--ink);
+  background: transparent;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background-color var(--hover) ease,
+    transform var(--press) var(--ease-out);
+}
+
+.install__copy:active {
+  transform: scale(0.97);
+}
+
+/* The ring sits inside the button, so the frame around the line doesn't
+   cover it. */
+.install__copy:focus-visible {
+  outline-offset: -3px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .install__copy:hover {
+    background: var(--paper);
+  }
+}
+
+.install__face {
+  display: inline-flex;
+  grid-area: 1 / 1;
+  align-items: center;
+  gap: 6px;
+  transition:
+    opacity 200ms ease,
+    filter 200ms ease,
+    transform 200ms var(--ease-out);
+}
+
+.install__face--copied {
+  color: var(--ok-ink);
+  opacity: 0;
+  filter: blur(2px);
+  transform: translateY(4px);
+}
+
+.install__copy[data-state="copied"] .install__face--idle {
+  opacity: 0;
+  filter: blur(2px);
+  transform: translateY(-4px);
+}
+
+.install__copy[data-state="copied"] .install__face--copied {
+  opacity: 1;
+  filter: none;
+  transform: none;
+}
+
+.install__copy[data-state="failed"] {
+  color: var(--critical-ink);
+}
+
+.footer__note {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 18px;
+}
+
+.footer__link {
+  color: var(--ink);
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 3px;
+  transition: text-decoration-color var(--hover) ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .footer__link:hover {
+    text-decoration-color: currentColor;
+  }
+}
+
+.footer__arrow {
+  display: inline-block;
+  margin-left: 2px;
+  font-size: 0.85em;
+}
+
+/* Three short definitions: the column's terms in mono, their meanings in
+   body text. */
+.footer__defs {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px 14px;
+  margin: 0;
+}
+
+.footer__defs dt {
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  line-height: 21px;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.footer__defs dd {
+  margin: 0;
+  color: var(--body);
+  line-height: 21px;
+}
+
+.footer__base {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 24px;
+  margin-top: 56px;
+  padding-block: 18px;
+  border-top: 1px solid var(--line-strong);
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 11.5px;
+  letter-spacing: 0.02em;
+  line-height: 18px;
+}
+
+.footer__base p {
+  margin: 0;
+}
+
+.footer__base-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+}
+
+.footer__base-links > .footer__link + .footer__link {
+  margin-left: 12px;
+}
+
+/* The wordmark: as wide as the window (at most --max-ish), outlined in the
+   hairline colour, its baseline cut off by the window's bottom edge. */
+.footer__mark {
+  display: flex;
+  justify-content: center;
+  margin: 0 calc(-1 * var(--inset));
+  height: 0.62em;
+  overflow: hidden;
+  font-size: min(25cqw, 520px);
+  pointer-events: none;
+  user-select: none;
+}
+
+.footer__mark span {
+  color: transparent;
+  font-weight: 700;
+  letter-spacing: -0.055em;
+  line-height: 0.78;
+  -webkit-text-stroke: 1px var(--line-strong);
+  white-space: nowrap;
+}
+
+@media (max-width: 1180px) {
+  .footer__grid {
+    grid-template-columns: repeat(2, minmax(0, max-content));
+    column-gap: 64px;
+  }
+}
+
+@media (max-width: 640px) {
+  .footer {
+    padding-top: 44px;
+  }
+
+  .footer__grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 36px;
+  }
+
+  .footer__base {
+    flex-direction: column;
+    margin-top: 40px;
+  }
+}
+
+/* The reveal: only where the whole footer fits the window, and not for
+   anyone who asked for less motion. The page is opaque and sits above the
+   footer, casting a soft shadow onto it, and the wordmark rises as the
+   page's end comes up. */
+@media (min-width: 901px) and (min-height: 760px) and (prefers-reduced-motion: no-preference) {
+  .page {
+    position: relative;
+    z-index: 1;
+    background: var(--bg);
+    box-shadow: 0 28px 40px -36px rgb(0 0 0 / 0.45);
+  }
+
+  .footer {
+    position: sticky;
+    bottom: 0;
+    z-index: 0;
+  }
+
+  /* Over the last half window of scrolling, so it has settled by the time
+     the page can't scroll further, however short the page is. */
+  @supports (animation-timeline: scroll()) {
+    .footer__mark span {
+      animation: footer-mark-rise linear both;
+      animation-timeline: scroll(root);
+      animation-range: calc(100% - 50vh) 100%;
+    }
+  }
+}
+
+@keyframes footer-mark-rise {
+  from {
+    transform: translateY(24%);
   }
 }
 

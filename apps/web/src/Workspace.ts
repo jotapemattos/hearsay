@@ -1,3 +1,4 @@
+import { Footer } from "#components/Footer"
 import { LogoMark } from "#components/Logo"
 import { ExportProviders } from "#components/ExportDialog"
 import { ImportProviders, ProviderBackup } from "#components/ProviderBackup"
@@ -66,7 +67,8 @@ const WorkspaceNoDeps = Html.component({
               h.a.attr("href", AppRoute.Index.href()).children("Back to all providers")
             )
         })
-      )
+      ),
+      Footer(h, { key: "footer", props: { providers } })
     )
   }
 })

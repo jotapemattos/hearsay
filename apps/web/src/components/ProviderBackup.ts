@@ -176,7 +176,7 @@ export const ProviderBackup = Html.component({
       }
     ]
 
-    return h.div.class("topbar__backup").children(
+    return h.div.class("backup").children(
       ExportDialog(h, { key: "export", props: { providers: current } }),
       h.button.ref(ImportButton).class("button button--plain")
         .attrs({ type: "button", title: "Add providers from a file you exported, or replace your list with it" })
