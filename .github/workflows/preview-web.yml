@@ -40,8 +40,10 @@ jobs:
         run: |
           set -o pipefail
           bun run build
-          output="$(bunx wrangler preview --name "$PREVIEW" --json)"
+          status=0
+          output="$(bunx wrangler preview --name "$PREVIEW" --json)" || status=$?
           printf '%s\n' "$output"
+          [ "$status" -eq 0 ] || exit "$status"
           echo "url=$(printf '%s' "$output" | jq -er '.preview.urls[0]')" >> "$GITHUB_OUTPUT"
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
