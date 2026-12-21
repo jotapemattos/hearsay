@@ -11,13 +11,7 @@ bunx @jotapemattos/hearsay            # run it once
 bun add -g @jotapemattos/hearsay      # or install the `hearsay` command
 ```
 
-No Bun? Each [GitHub Release](https://github.com/jotapemattos/hearsay/releases) carries standalone binaries for macOS (arm64, x64), Linux (x64, arm64, glibc) and Windows (x64), with Bun and OpenTUI's native library built in:
-
-```sh
-brew install jotapemattos/tap/hearsay
-```
-
-or download `hearsay-<os>-<arch>.tar.gz` (`.zip` on Windows), unpack it and put `hearsay` on your `PATH`.
+No Bun? Each [GitHub Release](https://github.com/jotapemattos/hearsay/releases) carries standalone binaries for macOS (arm64, x64), Linux (x64, arm64, glibc) and Windows (x64), with Bun and OpenTUI's native library built in. Download `hearsay-<os>-<arch>.tar.gz` (`.zip` on Windows), unpack it and put `hearsay` on your `PATH`.
 
 ### Use
 
