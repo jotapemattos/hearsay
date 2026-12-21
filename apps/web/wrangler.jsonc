@@ -1,0 +1,14 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "hearsay",
+  "compatibility_date": "2026-12-21",
+  // Assets only, no Worker script: every status page and probe target is
+  // fetched by the visitor's browser, which is what "is it me or them" needs.
+  "assets": {
+    "directory": "./dist",
+    // Router paths such as /providers/github have no file: serve index.html.
+    "not_found_handling": "single-page-application"
+  },
+  "workers_dev": true,
+  "observability": { "enabled": true }
+}

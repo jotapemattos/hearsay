@@ -27,6 +27,7 @@ Bun workspace. Shared lint and TypeScript config live at the root (`tsconfig.bas
 ## Commands
 
 Run from the root: `bun run dev`, `bun run tui` (add `-- --dataset worst-case` or a provider id), `bun run build`, `bun run check` (tsc in every workspace), `bun run lint` (oxlint), `bun run test` (vitest in every workspace).
+- Cloudflare: `apps/web/wrangler.jsonc` serves the web build as Workers static assets, with no proxy: status pages send CORS headers and probes are `no-cors`, so the browser reads everything itself. `bun run --filter @hearsay/web worker` runs the production build under `wrangler dev`. The `Deploy web` workflow deploys main after CI passes and `Preview web` publishes a Preview per pull request; both need the `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` repository secrets.
 
 ## Conventions
 
