@@ -13,10 +13,7 @@ const exampleProbes = [
 // The dashboard with nothing on it: what to do next on the left, and on the
 // right the comparison a first provider would bring, clearly an example. It
 // fills the window, so the footer starts below it as on the dashboard.
-export const FirstRun = <M, R>(h: Html.H<M>, props: {
-  readonly actions: View.Input<M, R>
-  readonly problem: string | null
-}) =>
+export const FirstRun = <M, R>(h: Html.H<M>, actions: View.Input<M, R>) =>
   h.section.class("band", "first-run").children(
     HeroField(h),
     h.div.class("first-run__text").children(
@@ -25,8 +22,7 @@ export const FirstRun = <M, R>(h: Html.H<M>, props: {
       h.p.class("first-run__lede").children(
         "Add a service you depend on. hearsay puts what its status page claims next to what your own probes see."
       ),
-      props.actions,
-      props.problem !== null && h.p.class("form__problem").attr("role", "alert").children(props.problem)
+      actions
     ),
     h.figure.class("specimen").children(
       h.figcaption.class("specimen__caption").children("Example: a silent outage"),

@@ -19,32 +19,33 @@ import { Array, Cause, Effect, Option, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { Command, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
-import { defaultProviders, ProviderStore } from "@hearsay/core/providers/services/ProviderStore"
+import { ProviderStore } from "@hearsay/core/providers/services/ProviderStore"
 
 export const DashboardPageMessage = UiSchema.TaggedEnum({
-  ClickedAddDefaultProviders: {},
-  SucceededAddDefaultProviders: {},
-  FailedAddDefaultProviders: { message: Schema.String },
+  ClickedStartOver: {},
+  SucceededStartOver: {},
+  FailedStartOver: { message: Schema.String },
   SavedProvider: {},
   FailedRow: { id: Schema.String },
   PickedFilter: { filter: Schema.Literals(["all", "issues"]) },
   PickedFolder: { group: Schema.NullOr(Schema.String) }
 })
 
-// Fills an empty list with the default providers. `invalidates` refetches
-// every query tagged `ProvidersTag`, so the list appears when the run ends.
-export class AddDefaultProviders extends Command.Service<AddDefaultProviders>()(
-  "providers/AddDefaultProviders",
+// Replaces a list that can't be read with an empty one. The store sets the
+// unreadable one aside first. `invalidates` refetches every query tagged
+// `ProvidersTag`, so the first-run page appears when the run ends.
+export class StartOver extends Command.Service<StartOver>()(
+  "providers/StartOver",
   { success: DashboardPageMessage, invalidates: () => [ProvidersTag] }
 ) {
   static readonly layer = this.toLayer(
     Effect.gen(function*() {
       const store = yield* ProviderStore
       return () =>
-        Effect.flatMap(defaultProviders, store.replaceAll).pipe(
+        store.replaceAll([]).pipe(
           Effect.match({
-            onSuccess: () => DashboardPageMessage.SucceededAddDefaultProviders(),
-            onFailure: (error) => DashboardPageMessage.FailedAddDefaultProviders({ message: error.message })
+            onSuccess: () => DashboardPageMessage.SucceededStartOver(),
+            onFailure: (error) => DashboardPageMessage.FailedStartOver({ message: error.message })
           })
         )
     })
@@ -84,9 +85,9 @@ export const DashboardPage = Html.component({
 }).make({
   init: () => ({ problem: null, filter: "all" as const, group: null }),
   update: {
-    ClickedAddDefaultProviders: ($) => $.evolve({ problem: null }).run(AddDefaultProviders.make({})),
-    SucceededAddDefaultProviders: ($) => $.model,
-    FailedAddDefaultProviders: ($, { message }) => $.evolve({ problem: message }),
+    ClickedStartOver: ($) => $.evolve({ problem: null }).run(StartOver.make({})),
+    SucceededStartOver: ($) => $.model,
+    FailedStartOver: ($, { message }) => $.evolve({ problem: message }),
     // The list refetches by itself: `SaveProvider` invalidates it.
     SavedProvider: ($) => $.model,
     // A row whose own code fails shows its fallback; nothing else changes.
@@ -168,7 +169,7 @@ export const DashboardPage = Html.component({
           h.ul.class("board__rows").children(RowSkeleton(h), RowSkeleton(h), RowSkeleton(h))
         ),
       // Most likely the saved list no longer decodes. Starting over writes
-      // the defaults without reading it.
+      // an empty list without reading it.
       onFailure: ({ cause }) =>
         h.section.class("band", "empty").children(
           h.h2("The provider list couldn't be loaded"),
@@ -178,26 +179,20 @@ export const DashboardPage = Html.component({
             )
           ),
           h.button.class("button")
-            .disabled(h.isRunning(AddDefaultProviders))
-            .on("click", DashboardPageMessage.ClickedAddDefaultProviders())
-            .children("Start over with the defaults"),
+            .disabled(h.isRunning(StartOver))
+            .on("click", DashboardPageMessage.ClickedStartOver())
+            .children("Start over with an empty list"),
           model.problem !== null && h.p.class("form__problem").attr("role", "alert").children(model.problem)
         ),
       onSuccess: ({ value: providers }) =>
         providers.length === 0
-          ? FirstRun(h, {
-            problem: model.problem,
-            actions: [
-              h.div.class("first-run__actions").children(
-                addProvider,
-                ProviderBackup(h, { key: "first-run-backup", props: { providers, importOnly: true } })
-              ),
-              h.button.class("first-run__defaults")
-                .disabled(h.isRunning(AddDefaultProviders))
-                .on("click", DashboardPageMessage.ClickedAddDefaultProviders())
-                .children("Or start with GitHub, npm, Vercel and others")
-            ]
-          })
+          ? FirstRun(
+            h,
+            h.div.class("first-run__actions").children(
+              addProvider,
+              ProviderBackup(h, { key: "first-run-backup", props: { providers, importOnly: true } })
+            )
+          )
           : h.div.class("dashboard").children(
             h.section.class("band", "hero").children(
               HeroField(h),

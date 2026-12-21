@@ -67,7 +67,9 @@ const External = <M>(h: Html.H<M>, href: string, label: string) =>
 // it, and the wordmark set huge and cut off by the window's edge.
 export const Footer = Html.component({
   name: "Footer",
-  props: Schema.Struct({ providers: Schema.Array(Provider) }),
+  // `emptyList`: the list loaded with nothing on it, so the page itself
+  // offers adding and importing. A list that couldn't be read isn't empty.
+  props: Schema.Struct({ providers: Schema.Array(Provider), emptyList: Schema.optionalKey(Schema.Boolean) }),
   model: Schema.Struct({ copy: CopyState }),
   message: FooterMessage
 }).make({
@@ -103,7 +105,7 @@ export const Footer = Html.component({
               ? "Nothing watched yet. Add a provider, or import a list you exported."
               : `${count(providers.length, "provider")} in ${count(groups.length, "folder")}, saved in this browser.`
           ),
-          h.div.class("footer__actions").children(
+          !h.props.emptyList && h.div.class("footer__actions").children(
             ProviderDialog(h, {
               key: "footer-add-provider",
               props: { provider: null, groups },

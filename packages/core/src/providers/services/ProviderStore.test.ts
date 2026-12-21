@@ -3,7 +3,7 @@ import { providerListFormat } from "#domain/ProviderList"
 import { assert, describe, layer } from "@effect/vitest"
 import { Effect, Layer } from "effect"
 import { KeyValueStore } from "effect/persistence"
-import { ProviderStore } from "./ProviderStore.ts"
+import { ProviderStore, UnsavedProviders } from "./ProviderStore.ts"
 
 const fly: Provider = {
   id: "fly-io",
@@ -18,6 +18,20 @@ const fly: Provider = {
 const StoreTest = ProviderStore.layerKeyValueStore.pipe(Layer.provideMerge(KeyValueStore.layerMemory))
 
 const ids = ProviderStore.use((store) => Effect.map(store.list, (list) => list.map(({ id }) => id)))
+
+const EmptyStartTest = ProviderStore.layerKeyValueStore.pipe(
+  Layer.provide(Layer.succeed(UnsavedProviders, Effect.succeed([]))),
+  Layer.provideMerge(KeyValueStore.layerMemory)
+)
+
+layer(EmptyStartTest, { buildPerTest: true })("ProviderStore.layerKeyValueStore with nothing unsaved", (it) => {
+  it.effect("starts empty, and reads a saved list as usual", () =>
+    Effect.gen(function*() {
+      assert.deepStrictEqual(yield* ids, [])
+      yield* (yield* ProviderStore).save(fly)
+      assert.deepStrictEqual(yield* ids, ["fly-io"])
+    }))
+})
 
 layer(StoreTest, { buildPerTest: true })("ProviderStore.layerKeyValueStore", (it) => {
   it.effect("starts from the defaults before anything is saved", () =>

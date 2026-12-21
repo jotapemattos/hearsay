@@ -2,18 +2,19 @@ import { Footer } from "#components/Footer"
 import { LogoMark } from "#components/Logo"
 import { ExportProviders } from "#components/ExportDialog"
 import { ImportProviders, ProviderBackup } from "#components/ProviderBackup"
-import { ProviderDialog, SaveProvider } from "#components/ProviderDialog"
+import { AddStarterProviders, ProviderDialog, SaveProvider } from "#components/ProviderDialog"
 import { RemoveProvider } from "#components/RemoveProviderDialog"
 import { Dataset } from "@hearsay/core/datasets/Dataset"
+import { UnsavedProviders } from "@hearsay/core/providers/services/ProviderStore"
 import { ListProviders } from "@hearsay/core/queries/ListProviders"
 import { workspaceLayer } from "@hearsay/core/workspace"
 import { count, intervalLabel } from "@hearsay/core/format"
 import { probeInterval } from "@hearsay/core/queries/WatchProbes"
-import { Array, Layer, Schema } from "effect"
+import { Array, Effect, Layer, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { Component } from "effect/ui"
 import { Html } from "effect/ui/html"
-import { AddDefaultProviders, DashboardPage } from "./pages/DashboardPage.ts"
+import { DashboardPage, StartOver } from "./pages/DashboardPage.ts"
 import { ProviderPage } from "./pages/providers/ProviderPage.ts"
 import { AppRoute } from "./routes.ts"
 
@@ -33,8 +34,8 @@ const WorkspaceNoDeps = Html.component({
     const providers = AsyncResult.isSuccess(h.queries.providers) ? h.queries.providers.value : []
     // With nothing on the list the dashboard itself offers adding and
     // importing, so the top bar doesn't repeat them.
-    const firstRun = h.props.route._tag === "Index" && AsyncResult.isSuccess(h.queries.providers) &&
-      providers.length === 0
+    const emptyList = AsyncResult.isSuccess(h.queries.providers) && providers.length === 0
+    const firstRun = h.props.route._tag === "Index" && emptyList
     return h.div.class("shell").children(
       // The top bar spans the window; its contents line up with the page's
       // column below.
@@ -72,7 +73,7 @@ const WorkspaceNoDeps = Html.component({
             )
         })
       ),
-      Footer(h, { key: "footer", props: { providers } })
+      Footer(h, { key: "footer", props: { providers, emptyList } })
     )
   }
 })
@@ -82,13 +83,16 @@ const WorkspaceNoDeps = Html.component({
 export const Workspace = WorkspaceNoDeps.pipe(
   Component.provide((props: { readonly dataset: Dataset; readonly route: AppRoute }) =>
     Layer.mergeAll(
-      AddDefaultProviders.layer,
+      StartOver.layer,
       SaveProvider.layer,
+      AddStarterProviders.layer,
       RemoveProvider.layer,
       ExportProviders.layer,
       ImportProviders.layer
     ).pipe(
-      Layer.provideMerge(workspaceLayer(props.dataset))
+      Layer.provideMerge(workspaceLayer(props.dataset)),
+      // A first visit starts with nothing on the list.
+      Layer.provide(Layer.succeed(UnsavedProviders, Effect.succeed([])))
     )
   )
 )
