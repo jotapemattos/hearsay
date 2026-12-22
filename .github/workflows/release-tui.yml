@@ -2,6 +2,9 @@ name: Release TUI
 
 # Push a tag that matches apps/tui/package.json's version (v0.1.0) to publish
 # @jotapemattos/hearsay to npm and attach standalone binaries to the release.
+# Both publishing jobs run in the `release` environment, whose required
+# reviewer approves them. They only need `verify`, so they wait together and
+# one approval covers both; a job that needed the other would ask again.
 on:
   push:
     tags: ["v*"]
@@ -35,6 +38,7 @@ jobs:
   npm:
     needs: verify
     runs-on: ubuntu-latest
+    environment: release
     permissions:
       contents: read
       id-token: write
@@ -54,7 +58,7 @@ jobs:
       - working-directory: apps/tui
         run: bun pm pack --destination "$RUNNER_TEMP"
       # No token: npm authenticates through npm Trusted Publishing (OIDC),
-      # registered on npmjs.com for this workflow file.
+      # registered on npmjs.com for this workflow file and environment.
       - run: npm publish "$RUNNER_TEMP"/jotapemattos-hearsay-*.tgz --access public
 
   binaries:
@@ -62,6 +66,7 @@ jobs:
     # macOS, so the darwin binaries can be ad-hoc signed: Bun leaves them with
     # a signature macOS rejects (the process is killed on launch).
     runs-on: macos-latest
+    environment: release
     permissions:
       contents: write
     steps:
