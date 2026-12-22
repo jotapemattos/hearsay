@@ -52,6 +52,15 @@ const hiddenDetail = (observed: ObservedStatus): string => {
     : which
 }
 
+// While our requests aren't getting through, the other suspect: a browser
+// reports one its own extension blocked just as it does a dead service.
+const blockedDetail = (observed: ObservedStatus): string => {
+  const latest = latestProbe(observed)
+  return latest?._tag === "ProbeFailed" && latest.error._tag === "NetworkError"
+    ? "It may be down, or a browser extension may be blocking the request."
+    : ""
+}
+
 export const weSee = (observed: ObservedStatus): Evidence => {
   const total = observed.probes.length
   const failures = observed.probes.flatMap((probe) => probe._tag === "ProbeFailed" ? [errorName(probe.error)] : [])
@@ -62,6 +71,7 @@ export const weSee = (observed: ObservedStatus): Evidence => {
   const slow = latencies(observed).filter((latency) => latency !== undefined && latency > slowLatencyMillis).length
   const detail = [
     kinds.length > 0 ? `${kinds.join(", ")}.` : "",
+    blockedDetail(observed),
     hiddenDetail(observed),
     slow > 0 ? `${integerOrMissing(slow)} slower than ${latencyLabel(slowLatencyMillis)}.` : "",
     median === undefined ? "" : `p50 ${latencyLabel(median)}.`

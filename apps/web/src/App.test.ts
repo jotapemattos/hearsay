@@ -360,7 +360,7 @@ layer(ProbeCheckTest, { buildPerTest: true })("App checking a probe address", (i
           ["readable", "Readable. Answers 401, which counts as up."],
           ["failing", "Readable. Answers 503, which counts as down."],
           ["hidden", "Answers, but a browser can't read its status. It will show as reachable."],
-          ["refused", "Couldn't reach it from this browser. It may be down, or it may block other sites."]
+          ["refused", "Couldn't reach it from this browser. It may be down, block other sites, or be blocked by a browser extension."]
         ] as const
       ) {
         const url = `https://${host}.example.com/`

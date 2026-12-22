@@ -173,7 +173,8 @@ export type ProbeCheck = {
 }
 
 // `from` is where the probes run. Only a browser is refused by a service
-// that blocks other sites, and it can't tell that from one that's down.
+// that blocks other sites, or by an extension that blocks the request, and it
+// can't tell either from one that's down.
 export const probeCheck = (
   result: AsyncResult.AsyncResult<ProbeAnswer, FetchError>,
   from: "browser" | "terminal"
@@ -199,7 +200,7 @@ export const probeCheck = (
 
 const probeProblem = (error: FetchError, from: "browser" | "terminal"): string => {
   const unreachable = from === "browser"
-    ? "Couldn't reach it from this browser. It may be down, or it may block other sites."
+    ? "Couldn't reach it from this browser. It may be down, block other sites, or be blocked by a browser extension."
     : "Couldn't reach it from this terminal. It may be down."
   return Match.valueTags(error, {
     HttpError: ({ status }) => `Readable. Answers ${status}, which counts as down.`,
