@@ -7,7 +7,7 @@ import { ProviderBackup } from "#components/ProviderBackup"
 import { HeroField } from "#components/HeroField"
 import { ProbeLegend } from "#components/ProbeLegend"
 import { FolderIcon } from "#components/FolderIcon"
-import { type Provider, ProvidersTag, type ProviderStoreError, statusPageOf } from "@hearsay/core/domain/Provider"
+import { groupsOf, type Provider, ProvidersTag, type ProviderStoreError, statusPageOf } from "@hearsay/core/domain/Provider"
 import { latestReport, looksLikeItsMe } from "@hearsay/core/domain/Signals"
 import { summarize, type Verdict, verdictOf } from "@hearsay/core/summary"
 import { headline } from "@hearsay/core/testimony"
@@ -15,7 +15,7 @@ import { integerOrMissing } from "@hearsay/core/format"
 import { ListProviders } from "@hearsay/core/queries/ListProviders"
 import { WatchProbes } from "@hearsay/core/queries/WatchProbes"
 import { WatchReported } from "@hearsay/core/queries/WatchReported"
-import { Array, Cause, Effect, Option, Schema } from "effect"
+import { Cause, Effect, Option, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { Command, UiSchema } from "effect/ui"
 import { Html, HtmlCommand } from "effect/ui/html"
@@ -121,7 +121,7 @@ export const DashboardPage = Html.component({
   },
   view: (h, model) => {
     const providers = providersOf(h.queries.providers)
-    const groups = Array.dedupe(providers.map((provider) => provider.group))
+    const groups = groupsOf(providers)
     const reportedOf = (provider: Provider) =>
       h.queries.reported.find(({ args }) => args.page.statusUrl === provider.statusUrl)?.result
     const observedOf = (provider: Provider) =>
@@ -182,7 +182,7 @@ export const DashboardPage = Html.component({
 
     const addProvider = ProviderDialog(h, {
       key: "add-provider",
-      props: { provider: null, groups },
+      props: { provider: null, groups, emptyList: providers.length === 0 },
       onEmit: { Saved: () => DashboardPageMessage.SavedProvider() }
     })
 
@@ -244,7 +244,7 @@ export const DashboardPage = Html.component({
               )
             ),
             exhibit !== undefined && Exhibit(h, exhibit.provider, exhibit.status, exhibit.observed),
-            h.section.class("band", "board").attr("aria-labelledby", h.id("board")).children(
+            h.section.class("band", "board", groups.length === 0 && "board--no-groups").attr("aria-labelledby", h.id("board")).children(
               h.header.class("board__header").children(
                 h.div.class("band__heading").children(
                   Eyebrow(h, exhibit === undefined ? 2 : 3, "Everyone"),
@@ -261,7 +261,7 @@ export const DashboardPage = Html.component({
               ),
               // The folders: one chip per folder, with a dot per provider
               // inside, that narrows the board to it.
-              groups.length > 1 &&
+              groups.length > 0 &&
                 h.div.class("folders").attrs({ role: "group", "aria-label": "Folders" }).children(
                   groups.map((group) => {
                     const verdicts = verdictsIn(group)

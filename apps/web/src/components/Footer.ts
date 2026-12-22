@@ -1,7 +1,7 @@
-import { Provider } from "@hearsay/core/domain/Provider"
+import { groupsOf, Provider } from "@hearsay/core/domain/Provider"
 import { count, intervalLabel } from "@hearsay/core/format"
 import { probeInterval } from "@hearsay/core/queries/WatchProbes"
-import { Array, Duration, Effect, Schema } from "effect"
+import { Duration, Effect, Schema } from "effect"
 import { Command, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { AppRoute } from "../routes.ts"
@@ -82,7 +82,7 @@ export const Footer = Html.component({
   },
   view: (h, model) => {
     const { providers } = h.props
-    const groups = Array.dedupe(providers.map((provider) => provider.group))
+    const groups = groupsOf(providers)
     const heading = (id: string, label: string) => h.h2.class("footer__title").attr("id", id).children(label)
     const ids = { list: h.id("list"), terminal: h.id("terminal"), data: h.id("data") }
 
@@ -103,12 +103,15 @@ export const Footer = Html.component({
           h.p.class("footer__text").children(
             providers.length === 0
               ? "Nothing watched yet. Add a provider, or import a list you exported."
-              : `${count(providers.length, "provider")} in ${count(groups.length, "folder")}, saved in this browser.`
+              : [
+                count(providers.length, "provider"),
+                ...(groups.length === 0 ? [] : [count(groups.length, "folder")])
+              ].join(" and ") + ", saved in this browser."
           ),
           !h.props.emptyList && h.div.class("footer__actions").children(
             ProviderDialog(h, {
               key: "footer-add-provider",
-              props: { provider: null, groups },
+              props: { provider: null, groups, emptyList: providers.length === 0 },
               onEmit: { Saved: () => undefined }
             }),
             ProviderBackup(h, { key: "footer-backup", props: { providers } })

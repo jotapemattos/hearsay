@@ -231,3 +231,17 @@ layer(appTest(AppRoute.Provider.href({ params: { id: "npm" } })), { buildPerTest
       assert.strictEqual(yield* quits, 1)
     }))
 })
+
+layer(appTest(AppRoute.Dashboard.href()), { buildPerTest: true })("App with a provider under no group", (it) => {
+  it.effect("draws it with no group label, and opens it", () =>
+    Effect.gen(function*() {
+      const fly = { id: "fly-io", name: "Fly.io", kind: "statuspage", statusUrl: "https://status.flyio.net" }
+      yield* (yield* KeyValueStore.KeyValueStore).set("hearsay/providers", JSON.stringify([fly]))
+      const play = yield* start
+      yield* play.expect(Locator.text("All Systems Operational")).toHaveCount(1)
+      yield* play.expect(Locator.text("UNDEFINED")).toBeAbsent()
+      yield* play.pressKey("return")
+      yield* play.expect(Locator.text("status.flyio.net")).toExist()
+      yield* play.expect(Locator.text("undefined")).toBeAbsent()
+    }))
+})

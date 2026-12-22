@@ -8,7 +8,8 @@ import { Locator, TestHost } from "effect/ui/testing"
 import { App } from "./App.ts"
 import { AppRoute } from "./routes.ts"
 import { FakeNetwork, json, summary } from "@hearsay/core/testing/FakeNetwork"
-import { encodeProviderList } from "@hearsay/core/domain/ProviderList"
+import { groupsOf } from "@hearsay/core/domain/Provider"
+import { decodeProviderList, encodeProviderList } from "@hearsay/core/domain/ProviderList"
 import { defaultProviders } from "@hearsay/core/providers/services/ProviderStore"
 
 // Every status page says all is well and every probe target answers, except
@@ -187,6 +188,29 @@ layer(FirstVisitTest, { buildPerTest: true })("App on a first visit", (it) => {
       // With something on the list, adding goes straight to the form. The
       // top bar and the footer both offer it again.
       yield* play.expect(addProvider).toHaveCount(2)
+    }))
+
+  it.effect("adds the starters under no group, so the board has no folders", () =>
+    Effect.gen(function*() {
+      const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
+      yield* play.click(addProvider)
+      yield* play.click(button("Add 3 providers"))
+      yield* play.expect(HtmlLocator.role("link", { name: "Claude" })).toExist()
+      yield* play.expect(HtmlLocator.role("group", { name: "Folders" })).toBeAbsent()
+      const saved = yield* (yield* KeyValueStore.KeyValueStore).get("hearsay/providers")
+      const providers = yield* decodeProviderList(saved ?? "")
+      assert.deepStrictEqual(providers.map((provider) => "group" in provider), [false, false, false])
+    }))
+
+  it.effect("files the starters under a group named on the way", () =>
+    Effect.gen(function*() {
+      const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
+      yield* play.click(addProvider)
+      yield* play.type(HtmlLocator.role("textbox", { name: "Group" }), " side projects ")
+      yield* play.click(button("Add 3 providers"))
+      yield* play.expect(HtmlLocator.role("button", { name: /^side projects, 3 providers/ })).toExist()
+      const saved = yield* (yield* KeyValueStore.KeyValueStore).get("hearsay/providers")
+      assert.deepStrictEqual(groupsOf(yield* decodeProviderList(saved ?? "")), ["side projects"])
     }))
 
   it.effect("goes on to the form for a provider of one's own", () =>

@@ -1,6 +1,6 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Effect } from "effect"
-import type { Provider } from "./Provider.ts"
+import { groupsOf, type Provider } from "./Provider.ts"
 import { decodeProviderList, encodeProviderList, providerListFormat } from "./ProviderList.ts"
 
 const github: Provider = {
@@ -30,6 +30,15 @@ describe("ProviderList", () => {
   it.effect("reads a list saved before versions, as a bare array", () =>
     Effect.gen(function*() {
       assert.deepStrictEqual(yield* decodeProviderList(JSON.stringify([fly, github])), [fly, github])
+    }))
+
+  it.effect("keeps a provider under no group that way", () =>
+    Effect.gen(function*() {
+      const { group: _, ...ungrouped } = fly
+      const json = yield* encodeProviderList([github, ungrouped])
+      assert.deepStrictEqual(JSON.parse(json).providers, [github, ungrouped])
+      assert.deepStrictEqual(yield* decodeProviderList(json), [github, ungrouped])
+      assert.deepStrictEqual(groupsOf([ungrouped, github, { ...fly, group: "" }]), ["work"])
     }))
 
   it.effect("decodes an empty list", () =>

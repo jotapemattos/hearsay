@@ -18,7 +18,8 @@ export const kindNames = {
 export const Provider = Schema.Struct({
   id: Schema.String,
   name: Schema.String,
-  group: Schema.String,
+  // The folder the user filed it under. Most providers have none.
+  group: Schema.optionalKey(Schema.String),
   kind: ProviderKind,
   // The status page's base URL, e.g. https://www.githubstatus.com
   statusUrl: Schema.String,
@@ -32,6 +33,12 @@ export type Provider = typeof Provider.Type
 // stream and history, while pointing it at another page starts fresh ones.
 export const StatusPage = Schema.Struct({ kind: ProviderKind, statusUrl: Schema.String })
 export type StatusPage = typeof StatusPage.Type
+
+// The groups in use, in the order their first provider appears. A group
+// exists only while a provider is filed under it.
+export const groupsOf = (providers: ReadonlyArray<Provider>): ReadonlyArray<string> => [
+  ...new Set(providers.flatMap(({ group }) => group ? [group] : []))
+]
 
 export const statusPageOf = ({ kind, statusUrl }: Provider): StatusPage => ({ kind, statusUrl })
 
@@ -53,7 +60,7 @@ export const WebUrl = Schema.Trimmed.check(
 // What the add and edit form produces. The store gives it an id.
 export const ProviderDraft = Schema.Struct({
   name: Schema.Trimmed.check(Schema.isNonEmpty(), Schema.isMaxLength(60)),
-  group: Schema.Trimmed.check(Schema.isNonEmpty(), Schema.isMaxLength(40)),
+  group: Schema.optionalKey(Schema.Trimmed.check(Schema.isNonEmpty(), Schema.isMaxLength(40))),
   statusUrl: WebUrl,
   probeUrl: Schema.optionalKey(WebUrl)
 })

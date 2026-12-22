@@ -117,7 +117,7 @@ export const ProviderScreen = OpenTui.component({
     return frame(
       provider.name,
       h.text.style({ fg: color.muted, wrapMode: "none", truncate: true, marginTop: 1, flexShrink: 0 }).children(
-        `${host(provider.statusUrl)} · ${provider.group}`
+        [host(provider.statusUrl), ...(provider.group ? [provider.group] : [])].join(" · ")
       ),
       summary.silent &&
         h.text.style({ fg: color.yellow, marginTop: 1, flexShrink: 0 }).children(
