@@ -1,4 +1,4 @@
-import { Effect, Option, Result, Schema, SchemaGetter } from "effect"
+import { Effect, Option, Result, Schema, SchemaGetter, SchemaTransformation } from "effect"
 import { Provider, WebUrl } from "./Provider.ts"
 
 // The provider list as it's saved and as it's exported: one JSON document,
@@ -14,6 +14,24 @@ const ProviderId = Schema.String.check(
   Schema.isPattern(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, { expected: "an id of lowercase letters, digits and dashes" })
 )
 
+// Probe addresses hearsay used to ship, and what replaced them. A browser
+// couldn't read the old ones, or in GitHub's case probing it used up the
+// hourly quota.
+const retiredProbeUrls: ReadonlyMap<string, string> = new Map([
+  ["https://api.github.com", "https://api.github.com/rate_limit"],
+  ["https://registry.npmjs.org/-/ping", "https://registry.npmjs.org/ini/latest"],
+  ["https://api.vercel.com", "https://api.vercel.com/v2/user"],
+  ["https://api.cloudflare.com/client/v4", "https://www.cloudflare.com/cdn-cgi/trace"],
+  ["https://api.openai.com/v1", "https://api.openai.com/v1/models"]
+])
+
+// A probe address that moves off a retired default as it's read. Only an
+// exact match does: any other address is the user's own.
+const SavedProbeUrl = WebUrl.pipe(Schema.decodeTo(
+  WebUrl,
+  SchemaTransformation.transform({ decode: (url) => retiredProbeUrls.get(url) ?? url, encode: (url) => url })
+))
+
 // A saved or imported provider. Stricter than `Provider` on what reaches
 // the page: ids appear in URLs and status pages become links, so a file
 // can't bring an id the router can't print or a `javascript:` address.
@@ -21,7 +39,7 @@ const SavedProvider = Schema.Struct({
   ...Provider.fields,
   id: ProviderId,
   statusUrl: WebUrl,
-  probeUrl: Schema.optionalKey(WebUrl)
+  probeUrl: Schema.optionalKey(SavedProbeUrl)
 })
 
 // Ids pick a provider's page and its row, so two with one id would show as

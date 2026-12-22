@@ -89,7 +89,7 @@ export const fieldLabels = {
   probeUrl: {
     label: "Probe URL",
     hint: "Something of theirs we can reach ourselves, such as their API.",
-    placeholder: "https://api.github.com",
+    placeholder: "https://api.github.com/rate_limit",
     optional: true
   }
 } satisfies Record<

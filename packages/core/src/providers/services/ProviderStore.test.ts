@@ -68,6 +68,19 @@ layer(StoreTest, { buildPerTest: true })("ProviderStore.layerKeyValueStore", (it
       assert.isUndefined(yield* kv.get("hearsay/providers-unreadable"))
     }))
 
+  it.effect("moves a saved list off retired probe addresses, and writes the new ones on the next save", () =>
+    Effect.gen(function*() {
+      const kv = yield* KeyValueStore.KeyValueStore
+      const own = { ...fly, probeUrl: "https://fly.example/health" }
+      const old = { ...fly, id: "github", probeUrl: "https://api.github.com" }
+      yield* kv.set("hearsay/providers", JSON.stringify({ format: providerListFormat, version: 1, providers: [old, own] }))
+      const moved = [{ ...old, probeUrl: "https://api.github.com/rate_limit" }, own]
+      const store = yield* ProviderStore
+      assert.deepStrictEqual(yield* store.list, moved)
+      yield* store.save(own)
+      assert.deepStrictEqual(JSON.parse((yield* kv.get("hearsay/providers")) ?? "null").providers, moved)
+    }))
+
   it.effect("fails with ProviderStoreError on a list that no longer decodes, and recovers by replacing it", () =>
     Effect.gen(function*() {
       const store = yield* ProviderStore
