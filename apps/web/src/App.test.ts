@@ -150,6 +150,33 @@ layer(ProviderPageTest, { buildPerTest: true })("ProviderPage", (it) => {
       yield* play.click(HtmlLocator.role("button", { name: "Show all 11" }))
       yield* play.expect(rows).toHaveCount(11)
     }))
+
+  it.effect("blames our connection when every status page is unreachable, as the dashboard does", () =>
+    Effect.gen(function*() {
+      const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
+      yield* (yield* FakeNetwork).setOnline(false)
+      yield* TestClock.adjust("60 seconds")
+      yield* play.expect(Locator.text("Probably your connection: not one status page could be reached.")).toExist()
+      yield* play.expect(Locator.text("a browser extension may be blocking the request")).toBeAbsent()
+    }))
+})
+
+// npm is gone, status page and all, while everyone else answers.
+const NpmGoneTest = Layer.mergeAll(
+  Router.memory({ routes: AppRoute, url: AppRoute.Provider.href({ params: { id: "npm" } }) }),
+  FakeNetwork.layer((url) => url.hostname.endsWith("npmjs.org") ? "refused" : json(summary())),
+  savedProviders
+).pipe(Layer.provideMerge(TestHost.layer()))
+
+layer(NpmGoneTest, { buildPerTest: true })("ProviderPage of a provider that's gone", (it) => {
+  it.effect("doesn't blame our connection while other status pages answer", () =>
+    Effect.gen(function*() {
+      const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
+      yield* TestClock.adjust("60 seconds")
+      yield* play.expect(Locator.text("Couldn't reach the status page")).toExist()
+      yield* play.expect(Locator.text("It may be down, or a browser extension may be blocking the request.")).toExist()
+      yield* play.expect(Locator.text("Probably your connection")).toBeAbsent()
+    }))
 })
 
 // One provider left, and its own page open.

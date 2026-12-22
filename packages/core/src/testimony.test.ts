@@ -82,6 +82,14 @@ describe("weSee", () => {
     }
   })
 
+  it("suspects our connection instead when the headline does", () => {
+    assert.strictEqual(
+      weSee({ probes: [refused(0), refused(30)] }, true).detail,
+      "NetworkError ×2. Probably your connection: not one status page could be reached."
+    )
+    assert.strictEqual(weSee({ probes: [refused(0), ok(30, 100)] }, true).detail, "NetworkError ×1. p50 100 ms.")
+  })
+
   it("says so when every check passed", () => {
     assert.strictEqual(weSee({ probes: [ok(0, 100)] }).lead, "The one check so far passed.")
     assert.strictEqual(weSee({ probes: [ok(0, 100), ok(30, 120)] }).lead, "All 2 recent checks passed.")

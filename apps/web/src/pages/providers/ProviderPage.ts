@@ -19,7 +19,7 @@ import {
 } from "@hearsay/core/format"
 import type { ProbeResult, ReportSample } from "@hearsay/core/domain/Observation"
 import { groupsOf, type Provider, type ProviderStoreError, statusPageOf } from "@hearsay/core/domain/Provider"
-import { claimsAtProbes, latestReport, probeTone } from "@hearsay/core/domain/Signals"
+import { claimsAtProbes, latestReport, looksLikeItsMe, probeTone } from "@hearsay/core/domain/Signals"
 import { ListProviders } from "@hearsay/core/queries/ListProviders"
 import { probeInterval, WatchProbes } from "@hearsay/core/queries/WatchProbes"
 import { reportedInterval, WatchReported } from "@hearsay/core/queries/WatchReported"
@@ -89,6 +89,14 @@ export const ProviderPage = Html.component({
         return provider === undefined ? undefined : { page: statusPageOf(provider) }
       }
     },
+    // Every status page, as the dashboard watches them, for its "is it me?".
+    allReported: {
+      queryMany: WatchReported,
+      args: ({ queries }) =>
+        AsyncResult.isSuccess(queries.providers)
+          ? queries.providers.value.map((provider) => ({ page: statusPageOf(provider) }))
+          : []
+    },
     observed: {
       query: WatchProbes,
       args: ({ props, queries }) => {
@@ -135,6 +143,9 @@ export const ProviderPage = Html.component({
     const reported = AsyncResult.isSuccess(h.queries.reported) ? h.queries.reported.value : { samples: [] }
     const observed = AsyncResult.isSuccess(h.queries.observed) ? h.queries.observed.value : { probes: [] }
     const report = latestReport(reported)
+    const itsMe = looksLikeItsMe(
+      h.queries.allReported.map(({ result }) => AsyncResult.isSuccess(result) ? latestReport(result.value) : undefined)
+    )
     const now = report?.at
     const summary = summarize(provider, h.queries.reported, h.queries.observed)
     const verdict = verdictOf(summary)
@@ -197,7 +208,7 @@ export const ProviderPage = Html.component({
         Testimony(h, {
           provider,
           claim,
-          evidence: observed.probes.length === 0 ? undefined : weSee(observed),
+          evidence: observed.probes.length === 0 ? undefined : weSee(observed, itsMe),
           alarm: summary.silent
         })
       ),
