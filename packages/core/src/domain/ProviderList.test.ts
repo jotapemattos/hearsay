@@ -40,7 +40,8 @@ describe("ProviderList", () => {
         ["https://registry.npmjs.org/-/ping", "https://registry.npmjs.org/ini/latest"],
         ["https://api.vercel.com", "https://api.vercel.com/v2/user"],
         ["https://api.cloudflare.com/client/v4", "https://www.cloudflare.com/cdn-cgi/trace"],
-        ["https://api.openai.com/v1", "https://api.openai.com/v1/models"]
+        ["https://api.openai.com/v1", "https://api.openai.com/v1/models"],
+        ["https://api.anthropic.com", "https://api.anthropic.com/v1/models"]
       ] as const
       const saved = moves.map(([probeUrl], i) => ({ ...fly, id: `p${i}`, probeUrl }))
       for (const text of [document(saved), JSON.stringify(saved)]) {
@@ -57,7 +58,8 @@ describe("ProviderList", () => {
         "http://api.github.com",
         "https://api.vercel.com/v9/projects",
         "https://api.netlify.com/api/v1",
-        "https://api.anthropic.com",
+        "https://api.anthropic.com/",
+        "https://api.anthropic.com/v1/messages",
         "https://my-app.vercel.app/api/health"
       ]
       const providers = yield* decodeProviderList(document(own.map((probeUrl, i) => ({ ...fly, id: `p${i}`, probeUrl }))))

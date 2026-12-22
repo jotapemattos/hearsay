@@ -22,7 +22,8 @@ const retiredProbeUrls: ReadonlyMap<string, string> = new Map([
   ["https://registry.npmjs.org/-/ping", "https://registry.npmjs.org/ini/latest"],
   ["https://api.vercel.com", "https://api.vercel.com/v2/user"],
   ["https://api.cloudflare.com/client/v4", "https://www.cloudflare.com/cdn-cgi/trace"],
-  ["https://api.openai.com/v1", "https://api.openai.com/v1/models"]
+  ["https://api.openai.com/v1", "https://api.openai.com/v1/models"],
+  ["https://api.anthropic.com", "https://api.anthropic.com/v1/models"]
 ])
 
 // A probe address that moves off a retired default as it's read. Only an

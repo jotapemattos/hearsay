@@ -5,5 +5,5 @@
   { "id": "cloudflare", "name": "Cloudflare", "group": "work", "kind": "statuspage", "statusUrl": "https://www.cloudflarestatus.com", "probeUrl": "https://www.cloudflare.com/cdn-cgi/trace" },
   { "id": "netlify", "name": "Netlify", "group": "side projects", "kind": "statuspage", "statusUrl": "https://www.netlifystatus.com", "probeUrl": "https://api.netlify.com/api/v1" },
   { "id": "openai", "name": "OpenAI", "group": "side projects", "kind": "statuspage", "statusUrl": "https://status.openai.com", "probeUrl": "https://api.openai.com/v1/models" },
-  { "id": "claude", "name": "Claude", "group": "side projects", "kind": "statuspage", "statusUrl": "https://status.claude.com", "probeUrl": "https://api.anthropic.com" }
+  { "id": "claude", "name": "Claude", "group": "side projects", "kind": "statuspage", "statusUrl": "https://status.claude.com", "probeUrl": "https://api.anthropic.com/v1/models" }
 ]
