@@ -152,6 +152,29 @@ layer(ProviderPageTest, { buildPerTest: true })("ProviderPage", (it) => {
     }))
 })
 
+// One provider left, and its own page open.
+const LastProviderTest = Layer.mergeAll(
+  Router.memory({ routes: AppRoute, url: AppRoute.Provider.href({ params: { id: "npm" } }) }),
+  network,
+  Layer.effectDiscard(Effect.gen(function*() {
+    const providers = (yield* defaultProviders).filter(({ id }) => id === "npm")
+    yield* (yield* KeyValueStore.KeyValueStore).set("hearsay/providers", yield* encodeProviderList(providers))
+  })).pipe(Layer.provideMerge(KeyValueStore.layerMemory))
+).pipe(Layer.provideMerge(TestHost.layer()))
+
+layer(LastProviderTest, { buildPerTest: true })("Removing the last provider", (it) => {
+  it.effect("returns to the first screen with focus on its heading", () =>
+    Effect.gen(function*() {
+      const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
+      yield* play.click(HtmlLocator.role("button", { name: "Remove" }))
+      yield* play.click(Locator.inside(
+        HtmlLocator.role("alertdialog"),
+        HtmlLocator.role("button", { name: "Remove" })
+      ))
+      yield* play.expect(HtmlLocator.role("heading", { name: "Nothing to compare yet" })).toBeFocused()
+    }))
+})
+
 // A first visit: nothing in storage.
 const FirstVisitTest = Layer.mergeAll(
   Router.memory({ routes: AppRoute, url: AppRoute.Index.href() }),
@@ -169,7 +192,10 @@ layer(FirstVisitTest, { buildPerTest: true })("App on a first visit", (it) => {
   it.effect("starts with nothing and offers the picked starters", () =>
     Effect.gen(function*() {
       const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
-      yield* play.expect(HtmlLocator.role("heading", { name: "Nothing to compare yet" })).toExist()
+      const title = HtmlLocator.role("heading", { name: "Nothing to compare yet" })
+      yield* play.expect(title).toExist()
+      // Arriving takes focus nowhere.
+      yield* play.expect(title).toBeFocused(false)
       yield* play.expect(addProvider).toHaveCount(1)
       yield* play.expect(button("Import a list")).toExist()
       yield* play.expect(button("Export")).toBeAbsent()
@@ -230,7 +256,7 @@ layer(FirstVisitTest, { buildPerTest: true })("App on a first visit", (it) => {
       yield* store.set("hearsay/providers", "{corrupt")
       const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
       yield* play.click(button("Start over with an empty list"))
-      yield* play.expect(HtmlLocator.role("heading", { name: "Nothing to compare yet" })).toExist()
+      yield* play.expect(HtmlLocator.role("heading", { name: "Nothing to compare yet" })).toBeFocused()
       assert.strictEqual(yield* store.get("hearsay/providers-unreadable"), "{corrupt")
     }))
 

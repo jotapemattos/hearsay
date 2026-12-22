@@ -2,7 +2,7 @@ import { ProviderDialog } from "#components/ProviderDialog"
 import { ProviderRow, RowSkeleton } from "#components/ProviderRow"
 import { Exhibit } from "#components/Exhibit"
 import { Eyebrow } from "#components/Eyebrow"
-import { FirstRun } from "#components/FirstRun"
+import { FirstRun, FirstRunTitle } from "#components/FirstRun"
 import { StarterPicker } from "#components/StarterPicker"
 import { ProviderBackup } from "#components/ProviderBackup"
 import { HeroField } from "#components/HeroField"
@@ -29,6 +29,7 @@ export const DashboardPageMessage = UiSchema.TaggedEnum({
   SavedProvider: {},
   ChangedProviders: { empty: Schema.Boolean },
   FocusedVerdict: {},
+  FocusedFirstRun: {},
   FailedRow: { id: Schema.String },
   PickedFilter: { filter: Schema.Literals(["all", "issues"]) },
   PickedFolder: { group: Schema.NullOr(Schema.String) }
@@ -63,6 +64,8 @@ const providersOf = (result: AsyncResult.AsyncResult<ReadonlyArray<Provider>, Pr
 
 export const DashboardPage = Html.component({
   name: "DashboardPage",
+  // Whether there was a list before, so an empty one was just emptied.
+  props: Schema.Struct({ hadList: Schema.Boolean }),
   model: Schema.Struct({
     problem: Schema.NullOr(Schema.String),
     // Which rows the board shows: every provider, or only those with a
@@ -106,14 +109,20 @@ export const DashboardPage = Html.component({
     // The list refetches by itself: `SaveProvider` invalidates it.
     SavedProvider: ($) => $.model,
     // Adding or importing from the first-run page takes that page, and the
-    // button focus would return to, with it.
+    // button focus would return to, with it. Emptying the list takes the
+    // button that did it too. A first visit leaves focus where it is.
     ChangedProviders: ($, { empty }) =>
       empty
-        ? $.evolve({ firstRun: true })
+        ? $.props.hadList && !$.model.firstRun
+          ? $.evolve({ firstRun: true }).run(
+            HtmlCommand.focus(FirstRunTitle, () => DashboardPageMessage.FocusedFirstRun())
+          )
+          : $.evolve({ firstRun: true })
         : $.model.firstRun
         ? $.evolve({ firstRun: false }).run(HtmlCommand.focus(VerdictTitle, () => DashboardPageMessage.FocusedVerdict()))
         : $.model,
     FocusedVerdict: ($) => $.model,
+    FocusedFirstRun: ($) => $.model,
     // A row whose own code fails shows its fallback; nothing else changes.
     FailedRow: ($) => $.model,
     PickedFilter: ($, { filter }) => $.evolve({ filter }),

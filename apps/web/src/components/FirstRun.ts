@@ -2,7 +2,7 @@ import { Timeout } from "@hearsay/core/domain/FetchError"
 import type { ProbeResult } from "@hearsay/core/domain/Observation"
 import { DateTime } from "effect"
 import type { View } from "effect/ui"
-import type { Html } from "effect/ui/html"
+import { Html } from "effect/ui/html"
 import { Eyebrow } from "./Eyebrow.ts"
 import { HeroField } from "./HeroField.ts"
 import { ProbeBars } from "./ProbeBars.ts"
@@ -20,6 +20,9 @@ const exampleProbes: ReadonlyArray<ProbeResult> = [
   ...Array.from({ length: 6 }, () => ({ _tag: "ProbeFailed" as const, at: exampleAt, error: exampleError }))
 ]
 
+// The page's heading, where focus goes when the last provider is removed.
+export const FirstRunTitle = Html.ref("FirstRun.title", "h1")
+
 // The dashboard with nothing on it: every way to start in one card, the
 // starters first and your own providers under them, and beside it the
 // comparison a first provider would bring, clearly an example. It fills the
@@ -32,7 +35,7 @@ export const FirstRun = <M, S, O>(
     HeroField(h),
     h.div.class("first-run__text").children(
       Eyebrow(h, 1, "Getting started"),
-      h.h1.class("first-run__title").children("Nothing to compare yet"),
+      h.h1.class("first-run__title").ref(FirstRunTitle).attr("tabindex", "-1").children("Nothing to compare yet"),
       h.p.class("first-run__lede").children(
         "Start with a few common services, or bring your own. hearsay puts what they claim next to what your probes see."
       )
