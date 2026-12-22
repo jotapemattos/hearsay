@@ -269,3 +269,76 @@ layer(HiddenTest, { buildPerTest: true })("App with hidden statuses", (it) => {
       ).toHaveCount(7)
     }))
 })
+
+// Probe targets that answer in every way there is, and an empty list.
+const ProbeCheckTest = Layer.mergeAll(
+  Router.memory({ routes: AppRoute, url: AppRoute.Index.href() }),
+  FakeNetwork.layer((url) => {
+    if (url.pathname.endsWith("/summary.json")) return json(summary())
+    if (url.hostname === "readable.example.com") return new Response(null, { status: 401 })
+    if (url.hostname === "failing.example.com") return new Response(null, { status: 503 })
+    if (url.hostname === "hidden.example.com") return "unreadable"
+    if (url.hostname === "refused.example.com") return "refused"
+    return url.hostname === "silent.example.com" ? undefined : new Response(null, { status: 200 })
+  }),
+  KeyValueStore.layerMemory
+).pipe(Layer.provideMerge(TestHost.layer()))
+
+layer(ProbeCheckTest, { buildPerTest: true })("App checking a probe address", (it) => {
+  const field = (name: string) => HtmlLocator.role("textbox", { name })
+  const save = HtmlLocator.role("button", { name: "Save & start polling" })
+  const openForm = Effect.gen(function*() {
+    const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
+    yield* play.click(HtmlLocator.role("button", { name: "Add provider" }))
+    yield* play.click(HtmlLocator.role("button", { name: "Add your own" }))
+    yield* play.type(field("Name"), "Example")
+    yield* play.type(field("Status page"), "https://status.example.com")
+    return play
+  })
+  const trying = Locator.text("Trying the address…")
+
+  it.effect("tries it once typing pauses, and says how it answers", () =>
+    Effect.gen(function*() {
+      const play = yield* openForm
+      for (
+        const [host, message] of [
+          ["readable", "Readable. Answers 401, which counts as up."],
+          ["failing", "Readable. Answers 503, which counts as down."],
+          ["hidden", "Answers, but a browser can't read its status. It will show as reachable."],
+          ["refused", "Couldn't reach it from this browser. It may be down, or it may block other sites."]
+        ] as const
+      ) {
+        const url = `https://${host}.example.com/`
+        const asked = Effect.map((yield* FakeNetwork).requested, (urls) => urls.includes(url))
+        yield* play.type(field("Probe URL"), url)
+        yield* play.expect(trying).toExist()
+        assert.isFalse(yield* asked)
+        yield* TestClock.adjust("600 millis")
+        assert.isTrue(yield* asked)
+        yield* play.expect(Locator.text(message)).toExist()
+        yield* play.expect(trying).toBeAbsent()
+      }
+    }))
+
+  it.effect("saves an address it couldn't reach", () =>
+    Effect.gen(function*() {
+      const play = yield* openForm
+      yield* play.type(field("Probe URL"), "https://refused.example.com")
+      yield* TestClock.adjust("600 millis")
+      yield* play.expect(Locator.text("Couldn't reach it from this browser.")).toExist()
+      yield* play.click(save)
+      yield* play.expect(HtmlLocator.role("dialog")).toBeAbsent()
+      yield* play.expect(HtmlLocator.role("link", { name: "Example" })).toExist()
+    }))
+
+  it.effect("saves while the address is still being tried", () =>
+    Effect.gen(function*() {
+      const play = yield* openForm
+      yield* play.type(field("Probe URL"), "https://silent.example.com")
+      yield* TestClock.adjust("2 seconds")
+      yield* play.expect(trying).toExist()
+      yield* play.click(save)
+      yield* play.expect(HtmlLocator.role("dialog")).toBeAbsent()
+      yield* play.expect(HtmlLocator.role("link", { name: "Example" })).toExist()
+    }))
+})

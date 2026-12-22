@@ -139,6 +139,31 @@ layer(appTest(AppRoute.Dashboard.href()), { buildPerTest: true })("App managing 
       yield* play.expect(allWell).toHaveCount(8)
     }))
 
+  it.effect("tries the probe address once typing pauses, and saves whatever it finds", () =>
+    Effect.gen(function*() {
+      const play = yield* start
+      yield* play.pressKey("n")
+      yield* play.type("Fly.io")
+      yield* play.pressKey("tab")
+      yield* play.pressKey("tab")
+      yield* play.type("https://status.flyio.net")
+      yield* play.pressKey("tab")
+      yield* play.type("https://api.fly.io")
+      yield* play.expect(Locator.text("Trying the address…")).toExist()
+      yield* TestClock.adjust("600 millis")
+      yield* play.expect(Locator.text("Readable. Answers 200, which counts as up.")).toExist()
+
+      yield* (yield* FakeNetwork).setOnline(false)
+      yield* play.type("/v1")
+      yield* TestClock.adjust("600 millis")
+      yield* play.expect(Locator.text("Couldn't reach it from this terminal. It may be down.")).toExist()
+
+      yield* (yield* FakeNetwork).setOnline(true)
+      yield* play.pressKey("return")
+      yield* play.expect(form).toBeAbsent()
+      yield* play.expect(Locator.text("Fly.io")).toExist()
+    }))
+
   it.effect("shows every error on Enter, and saves nothing", () =>
     Effect.gen(function*() {
       const play = yield* start

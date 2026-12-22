@@ -1,4 +1,5 @@
 import { kindNames, Provider, ProviderDraft, ProvidersTag } from "@hearsay/core/domain/Provider"
+import { CheckProbeAddress } from "@hearsay/core/queries/CheckProbeAddress"
 import { InspectStatusPage } from "@hearsay/core/queries/InspectStatusPage"
 import {
   decodedLabel,
@@ -9,6 +10,8 @@ import {
   ProviderForm,
   makeSaveDraft,
   platformRequest,
+  probeCheck,
+  probeToCheck,
   statusUrlChecks,
   statusUrlProblem,
   valuesOf
@@ -147,6 +150,15 @@ export const ProviderDialog = Html.component({
       query: InspectStatusPage,
       debounce: "600 millis",
       args: ({ model, props }) => model.open ? pageToCheck(props.provider, model.form) : undefined
+    },
+    // Tries the probe address the same way. What it finds is only shown.
+    // Without `dropPrevious` a changed address would show the last one's
+    // answer until its own is in.
+    tried: {
+      query: CheckProbeAddress,
+      debounce: "600 millis",
+      dropPrevious: true,
+      args: ({ model, props }) => model.open ? probeToCheck(props.provider, model.form) : undefined
     }
   }
 }).make({
@@ -233,6 +245,7 @@ export const ProviderDialog = Html.component({
     // The platform request offered under a refused page, whether the check
     // before saving refused it or the save did.
     const request = model.request ?? (checking ? checkedPlatformRequest(inspected) : null)
+    const tried = probeToCheck(h.props.provider, model.form) === undefined ? null : probeCheck(h.queries.tried, "browser")
     const { group } = model.form.values
     const newGroup = groups.length === 0 || model.namingGroup || (group !== "" && !groups.includes(group))
 
@@ -240,12 +253,13 @@ export const ProviderDialog = Html.component({
       const { hint, label, optional, placeholder } = fieldLabels[name]
       const result = fields[name]
       const found = name === "statusUrl" && decoded !== null && result._tag === "Valid"
+      const check = name === "probeUrl" ? tried : null
       const aside = options.aside ?? (optional ? "optional" : null)
       return Field(h, {
         key: name,
         props: { invalid: result._tag === "Invalid", described: hint !== null },
         view: (part) =>
-          part.root(h.div.class("field", found && "field--decoded")).children(
+          part.root(h.div.class("field", (found || check?.tone === "up") && "field--decoded")).children(
             h.div.class("field__top").children(
               part.label(h.label).children(options.label ?? label),
               aside !== null && h.span.class("field__aside").children(aside)
@@ -262,6 +276,18 @@ export const ProviderDialog = Html.component({
             }).on("blur", ProviderDialogMessage.LeftProviderField({ name })),
             result._tag === "Invalid"
               ? part.error(h.p.class("field__error"))?.children(result.errors[0])
+              : name === "probeUrl"
+              // The status line is always there, since screen readers only
+              // announce changes to one they already know.
+              ? part.description(h.div)?.children(
+                check === null && h.p.class("field__hint").children(hint),
+                h.div.attr("role", "status").children(
+                  check !== null && h.p.key(check.tone).class("field__check", `field__check--${check.tone}`).children(
+                    check.tone !== "pending" && checkIcons[check.tone](h),
+                    h.span(check.message)
+                  )
+                )
+              )
               : name === "statusUrl" && result._tag === "Validating"
               ? h.p.class("field__check", "field__check--pending").attr("role", "status").children("Reading the page…")
               : found && decoded !== null
@@ -453,6 +479,19 @@ const CheckIcon = <M>(h: Html.H<M>) =>
       "stroke-linejoin": "round"
     })
   )
+
+// The hollow bar "reachable" gets on the board.
+const HiddenIcon = <M>(h: Html.H<M>) =>
+  h.svg.attrs({ width: "14", height: "14", viewBox: "0 0 14 14", "aria-hidden": "true" }).children(
+    h.path.attrs({ d: "M4.5 2h5v10h-5z", fill: "none", stroke: "currentColor", "stroke-width": "1.5" })
+  )
+
+const TroubleIcon = <M>(h: Html.H<M>) =>
+  h.svg.attrs({ width: "14", height: "14", viewBox: "0 0 14 14", "aria-hidden": "true" }).children(
+    h.path.attrs({ d: "M7 2v6M7 10.5v1.5", fill: "none", stroke: "currentColor", "stroke-width": "1.8" })
+  )
+
+const checkIcons = { up: CheckIcon, hidden: HiddenIcon, trouble: TroubleIcon }
 
 const CloseIcon = <M>(h: Html.H<M>) =>
   h.svg.attrs({ width: "20", height: "20", viewBox: "0 0 20 20", "aria-hidden": "true" }).children(

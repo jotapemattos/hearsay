@@ -8,11 +8,13 @@ import {
   type UnreadableStatusPage,
   WebUrl
 } from "#domain/Provider"
+import type { FetchError } from "#domain/FetchError"
 import { Cause, Effect, Match, Option, Schema, type Types } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { Validation } from "effect/ui"
 import { ProviderStore } from "./services/ProviderStore.ts"
 import { count } from "../format.ts"
+import { ProbeAnswer } from "../probes/services/Prober.ts"
 import { type InspectedPage, StatusSource } from "../status/services/StatusSource.ts"
 
 // The add and edit form, shared by every host: its rules, its labels, and
@@ -151,6 +153,61 @@ export const statusUrlProblem = (error: UnreadableStatusPage | BlockedStatusPage
       "This page answers, but won't let hearsay read it. If it moves you to another address, add that one.",
     UnreachableStatusPage: () => "Couldn't reach this page to check it. Try again once you're online."
   })
+
+// The probe address to try before saving: one that passes its own rules,
+// other than none at all or an edit's saved one, whose probes already show
+// how it answers.
+export const probeToCheck = (provider: Provider | null, form: typeof ProviderForm.State.Type) => {
+  const probeUrl = form.values.probeUrl.trim()
+  return probeUrl !== "" && probeUrl !== provider?.probeUrl && ProviderForm.passes(form, "probeUrl")
+    ? { probeUrl }
+    : undefined
+}
+
+// What trying a probe address found. It's advice and never one of the
+// field's errors, so it can't hold back a save: a service may be down now
+// and still be the right one to watch.
+export type ProbeCheck = {
+  readonly tone: "pending" | "up" | "hidden" | "trouble"
+  readonly message: string
+}
+
+// `from` is where the probes run. Only a browser is refused by a service
+// that blocks other sites, and it can't tell that from one that's down.
+export const probeCheck = (
+  result: AsyncResult.AsyncResult<ProbeAnswer, FetchError>,
+  from: "browser" | "terminal"
+): ProbeCheck =>
+  AsyncResult.match(result, {
+    onInitial: () => ({ tone: "pending", message: "Trying the address…" }),
+    onSuccess: ({ value }) =>
+      ProbeAnswer.match(value, {
+        Read: ({ status }): ProbeCheck => ({ tone: "up", message: `Readable. Answers ${status}, which counts as up.` }),
+        Hidden: (): ProbeCheck => ({
+          tone: "hidden",
+          message: "Answers, but a browser can't read its status. It will show as reachable."
+        })
+      }),
+    onFailure: ({ cause }) => ({
+      tone: "trouble",
+      message: Option.match(Cause.findErrorOption(cause), {
+        onNone: () => "Couldn't try this address.",
+        onSome: (error) => probeProblem(error, from)
+      })
+    })
+  })
+
+const probeProblem = (error: FetchError, from: "browser" | "terminal"): string => {
+  const unreachable = from === "browser"
+    ? "Couldn't reach it from this browser. It may be down, or it may block other sites."
+    : "Couldn't reach it from this terminal. It may be down."
+  return Match.valueTags(error, {
+    HttpError: ({ status }) => `Readable. Answers ${status}, which counts as down.`,
+    Timeout: ({ afterMillis }) => `No answer after ${afterMillis / 1000}s, which counts as down.`,
+    NetworkError: () => unreachable,
+    DecodeError: () => unreachable
+  })
+}
 
 const repository = "https://github.com/jotapemattos/hearsay"
 

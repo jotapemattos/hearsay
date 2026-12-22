@@ -1,6 +1,8 @@
-import { BlockedStatusPage, UnreachableStatusPage, UnreadableStatusPage } from "#domain/Provider"
+import { type FetchError, HttpError, NetworkError, Timeout } from "#domain/FetchError"
+import { BlockedStatusPage, type Provider, UnreachableStatusPage, UnreadableStatusPage } from "#domain/Provider"
 import { assert, describe, it } from "@effect/vitest"
 import { Cause } from "effect"
+import { ProbeAnswer } from "../probes/services/Prober.ts"
 import type { InspectedPage } from "../status/services/StatusSource.ts"
 import { AsyncResult } from "effect/reactivity"
 import {
@@ -8,7 +10,11 @@ import {
   fieldLabels,
   platformRequest,
   platformRequestUrl,
-  statusUrlProblem
+  probeCheck,
+  probeToCheck,
+  ProviderForm,
+  statusUrlProblem,
+  valuesOf
 } from "./ProviderForm.ts"
 
 describe("platformRequestUrl", () => {
@@ -39,6 +45,63 @@ describe("checkedPlatformRequest", () => {
     assert.strictEqual(checkedPlatformRequest(refused(new UnreadableStatusPage({ url }))), platformRequestUrl(url))
     assert.isNull(checkedPlatformRequest(refused(new UnreachableStatusPage({ url }))))
     assert.isNull(checkedPlatformRequest(AsyncResult.initial(true)))
+  })
+})
+
+describe("probeToCheck", () => {
+  const github: Provider = {
+    id: "github",
+    name: "GitHub",
+    kind: "statuspage",
+    statusUrl: "https://www.githubstatus.com",
+    probeUrl: "https://api.github.com/rate_limit"
+  }
+  const typed = (provider: Provider | null, probeUrl: string) =>
+    probeToCheck(provider, ProviderForm.init({ ...valuesOf(provider, ""), probeUrl }))
+
+  it("is a full address, trimmed", () => {
+    assert.deepStrictEqual(typed(null, " https://api.example.com "), { probeUrl: "https://api.example.com" })
+    assert.isUndefined(typed(null, ""))
+    assert.isUndefined(typed(null, "api.example.com"))
+  })
+
+  it("isn't the address an edit already probes", () => {
+    assert.isUndefined(typed(github, "https://api.github.com/rate_limit"))
+    assert.deepStrictEqual(typed(github, "https://api.github.com/zen"), { probeUrl: "https://api.github.com/zen" })
+  })
+})
+
+describe("probeCheck", () => {
+  const url = "https://api.example.com"
+  const failed = (error: FetchError) => AsyncResult.failure<ProbeAnswer, FetchError>(Cause.fail(error))
+
+  it("says how the address answers", () => {
+    assert.deepStrictEqual(probeCheck(AsyncResult.success(ProbeAnswer.Read({ status: 401, latencyMillis: 80 })), "browser"), {
+      tone: "up",
+      message: "Readable. Answers 401, which counts as up."
+    })
+    assert.deepStrictEqual(probeCheck(AsyncResult.success(ProbeAnswer.Hidden({ latencyMillis: 80 })), "browser"), {
+      tone: "hidden",
+      message: "Answers, but a browser can't read its status. It will show as reachable."
+    })
+    assert.deepStrictEqual(probeCheck(failed(new HttpError({ url, status: 503 })), "browser"), {
+      tone: "trouble",
+      message: "Readable. Answers 503, which counts as down."
+    })
+    assert.deepStrictEqual(probeCheck(failed(new Timeout({ url, afterMillis: 10_000 })), "browser"), {
+      tone: "trouble",
+      message: "No answer after 10s, which counts as down."
+    })
+  })
+
+  // A terminal is never refused for being another site.
+  it("only blames blocking when a browser asked", () => {
+    const unreachable = failed(new NetworkError({ url, message: "Failed to fetch" }))
+    assert.strictEqual(
+      probeCheck(unreachable, "browser").message,
+      "Couldn't reach it from this browser. It may be down, or it may block other sites."
+    )
+    assert.strictEqual(probeCheck(unreachable, "terminal").message, "Couldn't reach it from this terminal. It may be down.")
   })
 })
 
