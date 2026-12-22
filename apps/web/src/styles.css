@@ -2900,15 +2900,15 @@ p {
 }
 
 /* Footer: the page's last band. On a short page the shell's flex pushes it
-   to the window's bottom edge, so it never floats mid-screen. On a tall
-   enough window it waits under the page, pinned to the bottom, and the page
-   lifts off it as you scroll to the end. The wordmark under it is set huge
-   and cut off by the window, over the hero's dot grid. */
+   to the window's bottom edge, so it never floats mid-screen. The wordmark
+   under it is set huge and cut off by the window, over the hero's dot grid.
+   Its top hairline lies over the last band's own, so the two draw one line. */
 
 .footer {
   position: relative;
   overflow: clip;
   isolation: isolate;
+  margin-top: -1px;
   padding: 64px var(--inset) 0;
   border-top: 1px solid var(--line);
   background: var(--paper);
@@ -3246,41 +3246,6 @@ p {
   .footer__base {
     flex-direction: column;
     margin-top: 40px;
-  }
-}
-
-/* The reveal: only where the whole footer fits the window, and not for
-   anyone who asked for less motion. The page is opaque and sits above the
-   footer, casting a soft shadow onto it, and the wordmark rises as the
-   page's end comes up. */
-@media (min-width: 901px) and (min-height: 760px) and (prefers-reduced-motion: no-preference) {
-  .page {
-    position: relative;
-    z-index: 1;
-    background: var(--bg);
-    box-shadow: 0 28px 40px -36px rgb(0 0 0 / 0.45);
-  }
-
-  .footer {
-    position: sticky;
-    bottom: 0;
-    z-index: 0;
-  }
-
-  /* Over the last half window of scrolling, so it has settled by the time
-     the page can't scroll further, however short the page is. */
-  @supports (animation-timeline: scroll()) {
-    .footer__mark span {
-      animation: footer-mark-rise linear both;
-      animation-timeline: scroll(root);
-      animation-range: calc(100% - 50vh) 100%;
-    }
-  }
-}
-
-@keyframes footer-mark-rise {
-  from {
-    transform: translateY(24%);
   }
 }
 
