@@ -69,15 +69,24 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.3.13
-      # Every platform's OpenTUI native library, so each binary embeds its own.
-      - run: bun install --frozen-lockfile --os='*' --cpu='*'
       - name: Build
+        timeout-minutes: 40
         working-directory: apps/tui
         run: |
           mkdir -p "$RUNNER_TEMP/release"
           for target in darwin-arm64 darwin-x64 linux-x64 linux-arm64 windows-x64; do
             exe=hearsay; [ "$target" = windows-x64 ] && exe=hearsay.exe
             out="$RUNNER_TEMP/build/$target"
+            # Each binary embeds its platform's OpenTUI native library, so
+            # install that platform's packages first. Bun 1.3.13 can hang after
+            # a failed download: stop it after 2 minutes (macOS has no
+            # `timeout`) and retry, keeping what's already in the cache.
+            os="${target%-*}"; [ "$os" = windows ] && os=win32
+            for attempt in 1 2 3; do
+              perl -e 'alarm 120; exec @ARGV' bun install --frozen-lockfile --os="$os" --cpu="${target#*-}" && break
+              [ "$attempt" = 3 ] && exit 1
+              echo "::warning::Installing for $target failed (attempt $attempt), retrying"
+            done
             bun build src/main.ts --compile --minify --target="bun-$target" --outfile "$out/$exe"
             case "$target" in
               darwin-*) codesign --force --sign - "$out/$exe" ;;
