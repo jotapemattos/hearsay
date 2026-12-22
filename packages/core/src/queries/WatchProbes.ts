@@ -14,7 +14,7 @@ export const toProbeResult = (probe: Effect.Effect<ProbeAnswer, FetchError>): Ef
     const result = yield* Effect.result(probe)
     const at = yield* DateTime.now
     return result._tag === "Success"
-      ? ProbeAnswer.$match(result.success, {
+      ? ProbeAnswer.match(result.success, {
         Read: ({ latencyMillis, status }) => ({ _tag: "ProbeOk" as const, at, latencyMillis, status }),
         Hidden: ({ latencyMillis }) => ({ _tag: "ProbeReachable" as const, at, latencyMillis })
       })

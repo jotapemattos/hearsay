@@ -1,17 +1,18 @@
 import { type FetchError, HttpError } from "#domain/FetchError"
-import { Context, Data, Duration, Effect, Layer } from "effect"
+import { Context, Duration, Effect, Layer, Schema } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
+import { UiSchema } from "effect/ui"
 import { toFetchError } from "../../http/toFetchError.ts"
 
 const timeout = Duration.seconds(10)
 
 // What a service that's there answered with: a status we could read, or one
-// the browser kept from us.
-export type ProbeAnswer = Data.TaggedEnum<{
-  Read: { readonly status: number; readonly latencyMillis: number }
-  Hidden: { readonly latencyMillis: number }
-}>
-export const ProbeAnswer = Data.taggedEnum<ProbeAnswer>()
+// the browser kept from us. A Schema, since the form's check answers with it.
+export const ProbeAnswer = UiSchema.TaggedEnum({
+  Read: { status: Schema.Number, latencyMillis: Schema.Number },
+  Hidden: { latencyMillis: Schema.Number }
+})
+export type ProbeAnswer = typeof ProbeAnswer.Type
 
 // Checks a provider's own service from where hearsay runs: the "we see"
 // half. A 5xx fails; any other status is an answer, since a 401 or a 404 is

@@ -5,10 +5,13 @@ import {
   fieldLabels,
   makeSaveDraft,
   platformRequest,
+  probeCheck,
+  probeToCheck,
   ProviderForm,
   statusUrlProblem,
   valuesOf
 } from "@hearsay/core/providers/ProviderForm"
+import { CheckProbeAddress } from "@hearsay/core/queries/CheckProbeAddress"
 import { ListProviders } from "@hearsay/core/queries/ListProviders"
 import { OpenTui, OpenTuiCommand, OpenTuiSubscription } from "@effect/ui-opentui"
 import { Effect, Option, Schema } from "effect"
@@ -97,6 +100,8 @@ const copyNotice = {
   failed: "Couldn't copy the request link."
 } as const
 
+const checkColor = { pending: color.muted, up: color.green, hidden: color.muted, trouble: color.yellow }
+
 // The form itself. It starts from its props, so it's drawn only once the
 // provider list is in: see `ProviderFormScreen`.
 export const ProviderEditor = OpenTui.component({
@@ -118,7 +123,18 @@ export const ProviderEditor = OpenTui.component({
     // What copying the link did, shown until the link goes.
     copied: Schema.NullOr(Schema.String)
   }),
-  message: ProviderEditorMessage
+  message: ProviderEditorMessage,
+  queries: {
+    // Tries the probe address once typing pauses, to say how it answers. It
+    // never holds back a save. Without `dropPrevious` a changed address would
+    // show the last one's answer until its own is in.
+    tried: {
+      query: CheckProbeAddress,
+      debounce: "600 millis",
+      dropPrevious: true,
+      args: ({ model, props }) => probeToCheck(props.provider, model.form)
+    }
+  }
 }).make({
   init: ($) => ({ form: ProviderForm.init(valuesOf($.props.provider, $.props.group)), focus: "name", problem: null, saving: false, request: null, copied: null }),
   update: {
@@ -167,6 +183,7 @@ export const ProviderEditor = OpenTui.component({
   view: (h, model) => {
     const { fields: results } = ProviderForm.validate(model.form)
     const { saving } = model
+    const tried = probeToCheck(h.props.provider, model.form) === undefined ? null : probeCheck(h.queries.tried, "terminal")
 
     const field = (name: FieldName) => {
       const { hint, label, optional, placeholder } = fieldLabels[name]
@@ -183,6 +200,8 @@ export const ProviderEditor = OpenTui.component({
           .on("blur", ProviderEditorMessage.LeftProviderField({ name })),
         result._tag === "Invalid"
           ? h.text.style({ fg: color.red }).children(result.errors[0] ?? "")
+          : name === "probeUrl" && tried !== null
+          ? h.text.style({ fg: checkColor[tried.tone] }).children(tried.message)
           : focused && hint !== null
           ? h.text.style({ fg: color.muted }).children(hint)
           : null,

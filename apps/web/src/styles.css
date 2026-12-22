@@ -2673,6 +2673,28 @@ p {
   flex-shrink: 0;
 }
 
+/* What trying a probe address found. Trouble isn't the red of an error,
+   since it doesn't stop a save. */
+.field__check--pending,
+.field__check--hidden {
+  color: var(--muted);
+}
+
+.field__check--trouble {
+  color: var(--minor-ink);
+}
+
+/* These can take two lines: the icon stays by the first. */
+.field__check--hidden,
+.field__check--trouble {
+  align-items: flex-start;
+}
+
+.field__check--hidden svg,
+.field__check--trouble svg {
+  margin-top: 1px;
+}
+
 /* Groups in use, as a tab group like the board's. */
 .choices {
   display: flex;
