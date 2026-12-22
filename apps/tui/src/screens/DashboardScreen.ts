@@ -1,6 +1,6 @@
 import { type Provider, ProvidersTag, type ProviderStoreError, statusPageOf } from "@hearsay/core/domain/Provider"
 import { looksLikeItsMe, latestReport } from "@hearsay/core/domain/Signals"
-import { count, uptimeLabel } from "@hearsay/core/format"
+import { count } from "@hearsay/core/format"
 import { defaultProviders, ProviderStore } from "@hearsay/core/providers/services/ProviderStore"
 import { ListProviders } from "@hearsay/core/queries/ListProviders"
 import { WatchProbes } from "@hearsay/core/queries/WatchProbes"
@@ -289,12 +289,12 @@ export const DashboardScreen = OpenTui.component({
             widths.spark,
             ...(summary.probes === undefined
               ? [h.span.style({ fg: color.muted }).children("no probe")]
-              : sparkline(summary.probes.latencies).map(({ char, failed }) =>
-                h.span.style({ fg: failed ? color.red : color.text }).children(char)
+              : sparkline(summary.probes.recent).map(({ char, tone }) =>
+                h.span.style({ fg: tone === "failed" ? color.red : color.text }).children(char)
               ))
           ),
           h.text.style({ width: widths.uptime, flexShrink: 0, textAlign: "right", wrapMode: "none" }).children(
-            summary.probes === undefined ? "" : uptimeLabel(summary.probes.uptime)
+            summary.probes?.uptime ?? ""
           ),
           cell(widths.badge, summary.silent ? h.span.style({ fg: color.yellow }).children(" silent") : "")
         )

@@ -109,7 +109,7 @@ layer(AppTest, { buildPerTest: true })("App", (it) => {
     Effect.gen(function*() {
       const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
       const legend = HtmlLocator.role("list", { name: "Legend" })
-      yield* play.expect(Locator.inside(legend, Locator.tag("li"))).toHaveCount(3)
+      yield* play.expect(Locator.inside(legend, Locator.tag("li"))).toHaveCount(4)
       yield* play.expect(Locator.text("slow > 1s")).toExist()
     }))
 
@@ -245,5 +245,27 @@ layer(FirstVisitTest, { buildPerTest: true })("App on a first visit", (it) => {
       const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
       yield* play.expect(HtmlLocator.role("heading", { name: "Nothing to compare yet" })).toExist()
       assert.strictEqual(yield* store.get("hearsay/providers"), saved)
+    }))
+})
+
+// Every page says all is well, and no probe target lets a browser read its
+// status: they may all be failing.
+const HiddenTest = Layer.mergeAll(
+  Router.memory({ routes: AppRoute, url: AppRoute.Index.href() }),
+  FakeNetwork.layer((url) => url.pathname.endsWith("/summary.json") ? json(summary()) : "unreadable"),
+  savedProviders
+).pipe(Layer.provideMerge(TestHost.layer()))
+
+layer(HiddenTest, { buildPerTest: true })("App with hidden statuses", (it) => {
+  it.effect("shows them as reachable, neither fine nor failed", () =>
+    Effect.gen(function*() {
+      const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
+      yield* TestClock.adjust("60 seconds")
+      yield* play.expect(Locator.text("7 services hide their status from our probes")).toExist()
+      yield* play.expect(Locator.text("≤100%")).toHaveCount(7)
+      yield* play.expect(HtmlLocator.role("heading", { name: /^Exhibit A/ })).toBeAbsent()
+      yield* play.expect(
+        HtmlLocator.role("img", { name: "Last 3 probes: 0 failed, 0 slow, 3 reachable with a hidden status" })
+      ).toHaveCount(7)
     }))
 })

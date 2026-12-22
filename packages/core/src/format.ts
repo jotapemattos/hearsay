@@ -1,5 +1,6 @@
 import type { ComponentStatus, Indicator } from "#domain/ReportedStatus"
 import type { FetchError } from "#domain/FetchError"
+import type { ProbeResult } from "#domain/Observation"
 import { DateTime, Duration, Match } from "effect"
 
 // Pure display helpers shared by every view. Views call them with values
@@ -32,9 +33,12 @@ export const isAffected = (status: ComponentStatus): boolean => status !== "oper
 const percent = new Intl.NumberFormat("en", { style: "percent", maximumFractionDigits: 1 })
 
 // 0.95 is "95%", 1 is "100%", and only a full set of successes reads 100%:
-// 0.9995 is "99.9%", rounded down, never up.
-export const uptimeLabel = (share: number | undefined): string =>
-  share === undefined || !Number.isFinite(share) ? missing : percent.format(Math.floor(share * 1000) / 1000)
+// 0.9995 is "99.9%", rounded down, never up. A share that's only the most it
+// could be reads "≤100%", unless it's 0, which can't be any less.
+export const uptimeLabel = (share: number | undefined, atMost = false): string =>
+  share === undefined || !Number.isFinite(share)
+    ? missing
+    : `${atMost && share > 0 ? "≤" : ""}${percent.format(Math.floor(share * 1000) / 1000)}`
 
 // 87 is "87 ms", 12_345 is "12.3 s".
 export const latencyLabel = (millis: number | undefined): string =>
@@ -66,6 +70,11 @@ export const sinceLabel = (at: DateTime.Utc, now: DateTime.Utc): string => {
   if (seconds < 24 * 3600) return relative.format(-Math.floor(seconds / 3600), "hour")
   return relative.format(-Math.floor(seconds / (24 * 3600)), "day")
 }
+
+// What a probe that got an answer says: its status, or that the browser hid
+// it, and how long it took. "200 · 87 ms", "hidden · 87 ms".
+export const probeAnswerLabel = (probe: Exclude<ProbeResult, { readonly _tag: "ProbeFailed" }>): string =>
+  `${probe._tag === "ProbeOk" ? probe.status : "hidden"} · ${latencyLabel(probe.latencyMillis)}`
 
 // What a failed request says, for a status page read or for a probe.
 export const fetchErrorLabel = (error: FetchError, subject: "status page" | "probe"): string =>

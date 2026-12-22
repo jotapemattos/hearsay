@@ -11,5 +11,9 @@ export const ProbeLegend = <M>(h: Html.H<M>) =>
       h.span.class("legend__swatch", "bars__bar--slow"),
       `slow > ${intervalLabel(Duration.millis(slowLatencyMillis))}`
     ),
+    h.li.attr("title", "It answered, but the browser hid the status").children(
+      h.span.class("legend__swatch", "bars__bar--reachable"),
+      "reachable"
+    ),
     h.li.children(h.span.class("legend__swatch", "bars__bar--failed"), "failed")
   )

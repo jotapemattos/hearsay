@@ -5,15 +5,22 @@ import type { ObservedStatus, ProbeResult } from "#domain/Observation"
 import type { Provider } from "#domain/Provider"
 import type { ReportedStatus } from "#domain/ReportedStatus"
 import type { ProviderSummary } from "./summary.ts"
-import { headline, outageSince, theySay, weSee } from "./testimony.ts"
+import { headline, outageSince, shortTimeLabel, theySay, weSee } from "./testimony.ts"
 
 const at = (seconds: number) => DateTime.makeUnsafe(1_800_000_000_000 + seconds * 1000)
 const url = "https://example.vercel.app"
-const ok = (s: number, latencyMillis: number): ProbeResult => ({ _tag: "ProbeOk", at: at(s), latencyMillis })
+const ok = (s: number, latencyMillis: number): ProbeResult => ({ _tag: "ProbeOk", at: at(s), latencyMillis, status: 200 })
 const timeout = (s: number): ProbeResult => ({
   _tag: "ProbeFailed",
   at: at(s),
   error: new Timeout({ url, afterMillis: 5000 })
+})
+const reachable = (s: number): ProbeResult => ({ _tag: "ProbeReachable", at: at(s), latencyMillis: 100 })
+const wentDark = (s: number, lastRead: number): ProbeResult => ({
+  _tag: "ProbeReachable",
+  at: at(s),
+  latencyMillis: 100,
+  lastReadAt: at(lastRead)
 })
 const badGateway = (s: number): ProbeResult => ({
   _tag: "ProbeFailed",
@@ -71,6 +78,26 @@ describe("weSee", () => {
     })
   })
 
+  it("never says a hidden status passed", () => {
+    assert.strictEqual(weSee({ probes: [reachable(0)] }).lead, "The one check so far got an answer.")
+    assert.deepStrictEqual(weSee({ probes: [reachable(0), reachable(30)] }), {
+      lead: "All 2 recent checks got an answer.",
+      detail: "This address won't let a browser read its status, so we can't rule out errors. p50 100 ms."
+    })
+    assert.deepStrictEqual(weSee({ probes: [reachable(0), ok(30, 100), timeout(60)] }), {
+      lead: "1 of the last 3 checks failed.",
+      detail: "Timeout ×1. 1 hid its status, so we can't rule out errors. p50 100 ms."
+    })
+  })
+
+  it("says when an address that hides its status was last readable", () => {
+    assert.include(
+      weSee({ probes: [ok(0, 100), wentDark(30, 0), wentDark(60, 0)] }).detail,
+      `2 hid their status, so we can't rule out errors. The address was readable until ${shortTimeLabel(at(0))}.`
+    )
+    assert.notInclude(weSee({ probes: [wentDark(30, 0), ok(60, 100)] }).detail, "readable until")
+  })
+
   it("dates the outage from its first failure", () => {
     assert.deepStrictEqual(outageSince(observed), at(30))
   })
@@ -104,6 +131,21 @@ describe("headline", () => {
     assert.strictEqual(
       headline([summary("GitHub", "ok"), summary("npm", "ok")], false),
       "Neither. Every service says it's fine, and our probes agree."
+    )
+  })
+
+  it("only claims agreement where the status could be read", () => {
+    const hiding = (name: string): ProviderSummary => ({
+      ...summary(name, "ok"),
+      probes: { recent: [reachable(0)], uptime: "≤100%", hidden: true }
+    })
+    assert.strictEqual(
+      headline([summary("GitHub", "ok"), hiding("Cloudflare")], false),
+      "Neither, as far as we can tell. Every service says it's fine, but Cloudflare hides its status from our probes."
+    )
+    assert.strictEqual(
+      headline([hiding("A"), hiding("B"), hiding("C")], false),
+      "Neither, as far as we can tell. Every service says it's fine, but 3 services hide their status from our probes."
     )
   })
 
