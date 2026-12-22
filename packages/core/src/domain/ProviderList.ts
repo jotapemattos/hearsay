@@ -15,13 +15,14 @@ const ProviderId = Schema.String.check(
 )
 
 // Probe addresses hearsay used to ship, and what replaced them. A browser
-// couldn't read the old ones, or in GitHub's case probing it used up the
-// hourly quota.
+// couldn't read the old ones, probing GitHub's used up the hourly quota, and
+// ad blockers refuse Cloudflare's `/cdn-cgi/trace`, which looks like an outage.
 const retiredProbeUrls: ReadonlyMap<string, string> = new Map([
   ["https://api.github.com", "https://api.github.com/rate_limit"],
   ["https://registry.npmjs.org/-/ping", "https://registry.npmjs.org/ini/latest"],
   ["https://api.vercel.com", "https://api.vercel.com/v2/user"],
-  ["https://api.cloudflare.com/client/v4", "https://www.cloudflare.com/cdn-cgi/trace"],
+  ["https://api.cloudflare.com/client/v4", "https://speed.cloudflare.com/__down?bytes=0"],
+  ["https://www.cloudflare.com/cdn-cgi/trace", "https://speed.cloudflare.com/__down?bytes=0"],
   ["https://api.openai.com/v1", "https://api.openai.com/v1/models"],
   ["https://api.anthropic.com", "https://api.anthropic.com/v1/models"]
 ])

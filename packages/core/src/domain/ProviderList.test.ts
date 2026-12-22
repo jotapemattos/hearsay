@@ -39,7 +39,8 @@ describe("ProviderList", () => {
         ["https://api.github.com", "https://api.github.com/rate_limit"],
         ["https://registry.npmjs.org/-/ping", "https://registry.npmjs.org/ini/latest"],
         ["https://api.vercel.com", "https://api.vercel.com/v2/user"],
-        ["https://api.cloudflare.com/client/v4", "https://www.cloudflare.com/cdn-cgi/trace"],
+        ["https://api.cloudflare.com/client/v4", "https://speed.cloudflare.com/__down?bytes=0"],
+        ["https://www.cloudflare.com/cdn-cgi/trace", "https://speed.cloudflare.com/__down?bytes=0"],
         ["https://api.openai.com/v1", "https://api.openai.com/v1/models"],
         ["https://api.anthropic.com", "https://api.anthropic.com/v1/models"]
       ] as const
@@ -57,6 +58,8 @@ describe("ProviderList", () => {
         "https://api.github.com/zen",
         "http://api.github.com",
         "https://api.vercel.com/v9/projects",
+        "https://www.cloudflare.com/cdn-cgi/trace?mine",
+        "https://my-app.example/cdn-cgi/trace",
         "https://api.netlify.com/api/v1",
         "https://api.anthropic.com/",
         "https://api.anthropic.com/v1/messages",
