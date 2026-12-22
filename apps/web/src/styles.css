@@ -759,6 +759,10 @@ p {
   min-height: 44px;
 }
 
+.own__actions .button {
+  padding-inline: 8px;
+}
+
 .starters__add {
   margin-top: 16px;
 }
@@ -908,6 +912,11 @@ p {
     background-color var(--hover) ease,
     box-shadow var(--hover) ease,
     opacity var(--hover) ease;
+}
+
+/* Short of room, a button gives up its padding, never its icon. */
+.button svg {
+  flex-shrink: 0;
 }
 
 .button:active:not(:disabled) {
