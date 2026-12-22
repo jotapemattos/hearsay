@@ -17,7 +17,9 @@ export const StarterPickerMessage = UiSchema.TaggedEnum({
 })
 
 // Saves the picked starter providers, under `group` if one was named. One that's
-// already saved stays as it is: another tab may have added and edited it.
+// already saved stays as it is: another tab may have added and edited it. They go
+// in one write, so a failure adds none of them and the page is still there to
+// say why.
 export class AddStarterProviders extends Command.Service<AddStarterProviders>()(
   "providers/AddStarterProviders",
   {
@@ -32,11 +34,14 @@ export class AddStarterProviders extends Command.Service<AddStarterProviders>()(
       return ({ group, ids }) =>
         store.list.pipe(
           Effect.flatMap((saved) =>
-            Effect.forEach(
-              starterProviders.filter(({ id }) => ids.includes(id) && !saved.some((provider) => provider.id === id)),
-              (provider) => store.save(group.trim() === "" ? provider : { ...provider, group: group.trim() }),
-              { discard: true }
-            )
+            store.replaceAll([
+              ...saved,
+              ...starterProviders.flatMap((provider) =>
+                !ids.includes(provider.id) || saved.some(({ id }) => id === provider.id)
+                  ? []
+                  : [group.trim() === "" ? provider : { ...provider, group: group.trim() }]
+              )
+            ])
           ),
           Effect.match({
             onSuccess: () => StarterPickerMessage.SucceededAddStarters(),
