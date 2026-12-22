@@ -99,7 +99,7 @@ describe("probeCheck", () => {
     const unreachable = failed(new NetworkError({ url, message: "Failed to fetch" }))
     assert.strictEqual(
       probeCheck(unreachable, "browser").message,
-      "Couldn't reach it from this browser. It may be down, or it may block other sites."
+      "Couldn't reach it from this browser. It may be down, block other sites, or be blocked by a browser extension."
     )
     assert.strictEqual(probeCheck(unreachable, "terminal").message, "Couldn't reach it from this terminal. It may be down.")
   })

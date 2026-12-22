@@ -1,6 +1,6 @@
 import { assert, describe, it } from "@effect/vitest"
 import { DateTime } from "effect"
-import { HttpError, Timeout } from "#domain/FetchError"
+import { HttpError, NetworkError, Timeout } from "#domain/FetchError"
 import type { ObservedStatus, ProbeResult } from "#domain/Observation"
 import type { Provider } from "#domain/Provider"
 import type { ReportedStatus } from "#domain/ReportedStatus"
@@ -26,6 +26,12 @@ const badGateway = (s: number): ProbeResult => ({
   _tag: "ProbeFailed",
   at: at(s),
   error: new HttpError({ url, status: 502 })
+})
+
+const refused = (s: number): ProbeResult => ({
+  _tag: "ProbeFailed",
+  at: at(s),
+  error: new NetworkError({ url, message: "Failed to fetch" })
 })
 
 const status = (overrides: Partial<ReportedStatus> = {}): ReportedStatus => ({
@@ -64,6 +70,16 @@ describe("weSee", () => {
       lead: "3 of the last 5 checks failed.",
       detail: "Timeout ×2, HttpError 502 ×1. p50 200 ms."
     })
+  })
+
+  it("names an extension as the other suspect while requests don't get through", () => {
+    assert.deepStrictEqual(weSee({ probes: [ok(0, 100), refused(30), refused(60)] }), {
+      lead: "2 of the last 3 checks failed.",
+      detail: "NetworkError ×2. It may be down, or a browser extension may be blocking the request. p50 100 ms."
+    })
+    for (const latest of [ok(60, 100), badGateway(60), timeout(60)]) {
+      assert.notInclude(weSee({ probes: [refused(0), refused(30), latest] }).detail, "extension")
+    }
   })
 
   it("says so when every check passed", () => {
