@@ -1,6 +1,6 @@
 {
   "name": "@jotapemattos/hearsay",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Is it me, or is it them? Vendor status pages next to your own probes, in the terminal.",
   "keywords": [
     "status",

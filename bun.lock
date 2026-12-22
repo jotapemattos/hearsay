@@ -12,7 +12,7 @@
     },
     "apps/tui": {
       "name": "@jotapemattos/hearsay",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "bin": {
         "hearsay": "dist/hearsay.js",
       },
