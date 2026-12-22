@@ -142,8 +142,7 @@ export const Footer = Html.component({
             `With ${site.tuiRuntime}. `,
             External(h, site.npmUrl, "npm")
           ),
-          // Only once the repository is public: until then the link would
-          // be a 404.
+          // Only with a public repository: otherwise the link would be a 404.
           site.repoUrl !== null &&
             h.p.class("footer__note").children(
               "No Bun? ",
