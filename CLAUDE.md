@@ -12,7 +12,7 @@ Status dashboard comparing what vendors' status pages claim with what our own pr
 
 Read these before writing Effect or Effect UI code. They match the installed version; don't rely on Effect v3 patterns.
 
-- `node_modules/effect/CLAUDE.md`: Effect guide and index of the Effect UI guides.
+- `packages/core/node_modules/effect/CLAUDE.md`: Effect guide and index of the Effect UI guides.
 - `.vendor/effect/ai-docs/src/90_ui/`: Effect UI guides and examples. `.vendor/effect` is a submodule tracking Effect `main`, so it can be slightly ahead of 4.2.1.
 
 ## Layout
