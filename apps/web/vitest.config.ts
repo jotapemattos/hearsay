@@ -4,6 +4,8 @@ import { defineConfig } from "vitest/config"
 // `TestHost` renders to its own tree.
 export default defineConfig({
   test: {
-    include: ["src/**/*.test.ts"]
+    include: ["src/**/*.test.ts"],
+    // Without this an imported stylesheet is empty, even as `?raw`.
+    css: true
   }
 })
