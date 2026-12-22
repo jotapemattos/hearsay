@@ -2242,6 +2242,25 @@ p {
   padding-left: 32px;
 }
 
+/* The form fills the capped popup, so a short window scrolls the rows rather
+   than pushing the field and buttons out of it; shorter still, all of it. */
+.starters-form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.starters-form > * {
+  flex-shrink: 0;
+}
+
+.starters-form > .starters {
+  flex-shrink: 1;
+  min-height: 64px;
+  overflow-y: auto;
+}
+
 .starter-group {
   padding: 16px 32px 20px;
   border-top: 1px solid var(--line);
