@@ -1,6 +1,6 @@
 import { type FetchError, HttpError } from "#domain/FetchError"
 import { Context, Duration, Effect, Layer, Schema } from "effect"
-import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
+import { FetchHttpClient, type Headers, HttpClient, HttpClientRequest } from "effect/http"
 import { UiSchema } from "effect/ui"
 import { toFetchError } from "../../http/toFetchError.ts"
 
@@ -13,6 +13,12 @@ export const ProbeAnswer = UiSchema.TaggedEnum({
   Hidden: { latencyMillis: Schema.Number }
 })
 export type ProbeAnswer = typeof ProbeAnswer.Type
+
+// Anthropic lets a browser read its API only when the request carries this
+// header, its documented opt-in. It guards against shipping an API key to
+// the browser, and a probe has none: without one, a healthy answer is 401.
+const anthropicOrigin = "https://api.anthropic.com"
+const anthropicOptIn = { "anthropic-dangerous-direct-browser-access": "true" }
 
 // Checks a provider's own service from where hearsay runs: the "we see"
 // half. A 5xx fails; any other status is an answer, since a 401 or a 404 is
@@ -35,18 +41,26 @@ export class Prober extends Context.Service<Prober, {
       // Each request has its own timeout: a slow address that hides its
       // status is slow twice. Timed with the Clock, so tests can drive it
       // with TestClock.
-      const ask = (url: string, mode: "cors" | "no-cors") =>
-        client.execute(HttpClientRequest.get(url)).pipe(
+      const ask = (url: string, init: RequestInit, headers: Headers.Input = {}) =>
+        client.execute(HttpClientRequest.get(url, { headers })).pipe(
           Effect.timed,
           Effect.timeout(timeout),
           Effect.scoped,
-          Effect.provideService(FetchHttpClient.RequestInit, { mode, cache: "no-store" }),
+          Effect.provideService(FetchHttpClient.RequestInit, { ...init, cache: "no-store" }),
           Effect.provideService(HttpClient.TracerPropagationEnabled, false)
         )
 
+      // Asks to read the status. A redirect would carry Anthropic's header to
+      // whatever address it names, so a request with the header refuses one:
+      // it fails like an unreadable answer, and is asked again without it.
+      const read = (url: string) =>
+        URL.parse(url)?.origin === anthropicOrigin
+          ? ask(url, { mode: "cors", redirect: "error" }, anthropicOptIn)
+          : ask(url, { mode: "cors" })
+
       const probe = Effect.fn("Prober.probe")(function*(url: string) {
-        const [elapsed, { status }] = yield* ask(url, "cors").pipe(
-          Effect.catchReason("HttpClientError", "TransportError", () => ask(url, "no-cors")),
+        const [elapsed, { status }] = yield* read(url).pipe(
+          Effect.catchReason("HttpClientError", "TransportError", () => ask(url, { mode: "no-cors" })),
           Effect.mapError(toFetchError(url, timeout))
         )
         const latencyMillis = Duration.toMillis(elapsed)
