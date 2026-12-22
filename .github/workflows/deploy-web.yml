@@ -61,7 +61,8 @@ jobs:
         run: |
           set -o pipefail
           bun run build
-          bunx wrangler deploy | tee deploy.log
+          # An authentication error can print the account's email.
+          bunx wrangler deploy 2>&1 | sed -E -f "$GITHUB_WORKSPACE/.github/redact.sed" | tee deploy.log
           echo "url=$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' deploy.log | head -1)" >> "$GITHUB_OUTPUT"
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

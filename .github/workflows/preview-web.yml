@@ -40,11 +40,23 @@ jobs:
         run: |
           set -o pipefail
           bun run build
+          # The JSON names the account's email and user id: only the URL is
+          # printed, or the redacted output if Wrangler fails.
+          out="$RUNNER_TEMP/preview.json"
+          err="$RUNNER_TEMP/preview.err"
           status=0
-          output="$(bunx wrangler preview --name "$PREVIEW" --json)" || status=$?
-          printf '%s\n' "$output"
-          [ "$status" -eq 0 ] || exit "$status"
-          echo "url=$(printf '%s' "$output" | jq -er '.preview.urls[0]')" >> "$GITHUB_OUTPUT"
+          bunx wrangler preview --name "$PREVIEW" --json > "$out" 2> "$err" || status=$?
+          if [ "$status" -ne 0 ]; then
+            cat "$out" "$err" | sed -E -f "$GITHUB_WORKSPACE/.github/redact.sed"
+            echo "::error::wrangler preview failed with exit code $status"
+            exit "$status"
+          fi
+          if ! url="$(jq -er '.preview.urls[0]' "$out")"; then
+            echo "::error::wrangler preview succeeded but gave no URL"
+            exit 1
+          fi
+          echo "Preview at $url"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -58,7 +70,9 @@ jobs:
           URL: ${{ steps.preview.outputs.url }}
       - if: steps.credentials.outputs.present == 'true' && github.event.action == 'closed'
         working-directory: apps/web
-        run: bunx wrangler preview delete --name "$PREVIEW" --skip-confirmation
+        run: |
+          set -o pipefail
+          bunx wrangler preview delete --name "$PREVIEW" --skip-confirmation 2>&1 | sed -E -f "$GITHUB_WORKSPACE/.github/redact.sed"
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
