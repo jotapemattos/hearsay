@@ -1,38 +1,47 @@
-import { Context, Effect, Layer, Ref, type Schema } from "effect"
-import { HttpClient, HttpClientError, HttpClientResponse } from "effect/http"
+import { Context, type Duration, Effect, Layer, Ref, type Schema } from "effect"
+import { FetchHttpClient, HttpClient, HttpClientError, HttpClientResponse } from "effect/http"
 
-// What the fake answers for one URL: a response; "refused", which fails
-// like a read the browser blocks for CORS; or nothing, in which case the
-// request hangs until a timeout ends it.
-export type Answer = (url: URL) => Response | "refused" | undefined
+// What the fake answers for one URL: a response, which allows any origin to
+// read it; "unreadable", an answer without CORS headers; "refused", which
+// fails like a dead service; or nothing, in which case the request hangs
+// until a timeout ends it.
+export type Answer = (url: URL) => Response | "unreadable" | "refused" | undefined
 
 // The network for tests: a real `HttpClient` whose answers come from a
 // function, and a switch that takes it offline. Offline, every request fails
 // the way `fetch` does with no connection, as a `TransportError`; so does a
 // URL answered "refused".
+//
+// It follows the request's mode as a browser does. In `cors` mode, the
+// default, an unreadable answer fails like a refused one. In `no-cors` mode
+// every answer is opaque: status 0, whatever it really was.
 export class FakeNetwork extends Context.Service<FakeNetwork, {
   setOnline(online: boolean): Effect.Effect<void>
   // The URLs requested so far, in order.
   readonly requested: Effect.Effect<ReadonlyArray<string>>
 }>()("hearsay/testing/FakeNetwork") {
   // Provides `FakeNetwork` and the `HttpClient` that goes through it.
-  static readonly layer = (answer: Answer) =>
+  // Every answer takes `latency`.
+  static readonly layer = (answer: Answer, latency: Duration.Input = 0) =>
     Layer.unwrap(
       Effect.gen(function*() {
         const online = yield* Ref.make(true)
         const requested = yield* Ref.make<ReadonlyArray<string>>([])
-        const client = HttpClient.make((request, url) =>
+        const client = HttpClient.make((request, url, _signal, fiber) =>
           Effect.gen(function*() {
             yield* Ref.update(requested, (urls) => [...urls, url.href])
             const response = (yield* Ref.get(online)) ? answer(url) : "refused"
-            if (response === "refused") {
+            const opaque = Context.getOrUndefined(fiber.context, FetchHttpClient.RequestInit)?.mode === "no-cors"
+            yield* Effect.sleep(latency)
+            if (response === "refused" || (response === "unreadable" && !opaque)) {
               return yield* new HttpClientError.HttpClientError({
                 reason: new HttpClientError.TransportError({ request, description: "Failed to fetch" })
               })
             }
             return response === undefined
               ? yield* Effect.never
-              : HttpClientResponse.fromWeb(request, response)
+              // `Response.error()` is the one way to make a status of 0.
+              : HttpClientResponse.fromWeb(request, opaque || response === "unreadable" ? Response.error() : response)
           })
         )
         return Layer.mergeAll(

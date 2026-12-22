@@ -3,6 +3,7 @@ import type { Provider } from "#domain/Provider"
 import type { ProbeResult, ReportSample } from "#domain/Observation"
 import type { ComponentStatus, Incident, ReportedStatus } from "#domain/ReportedStatus"
 import { DateTime, Effect } from "effect"
+import { ProbeAnswer } from "../probes/services/Prober.ts"
 
 // Data built to break the layout: very long names and hosts, non-Latin text,
 // emoji, four-digit counts, every error tag and a row that never loads.
@@ -37,6 +38,8 @@ export const worstCaseProviders: ReadonlyArray<Provider> = [
   provider("maintenance", "Maintenance Co", "work", "https://status.maintenance.example"),
   provider("silent", "Silent Co", "work", "https://status.silent.example"),
   provider("zero-uptime", "Zero Uptime Co", "work", "https://status.zero.example"),
+  provider("hidden", "Hidden Status Co", "work", "https://status.hidden.example"),
+  provider("went-dark", "Went Dark Co", "work", "https://status.dark.example"),
   provider("timeout", "Slow Status Page", "failures", "https://status.slow.example"),
   provider("http-error", "Broken Status Page", "failures", "https://status.broken.example"),
   provider("network-error", "Unreachable Status Page", "failures", "https://status.unreachable.example"),
@@ -109,6 +112,8 @@ const answersById: ReadonlyMap<string, Effect.Effect<ReportedStatus, FetchError>
   ["maintenance", succeed({ ...ok, indicator: "maintenance", description: "Service Under Maintenance" })],
   ["silent", succeed(ok)],
   ["zero-uptime", succeed(ok)],
+  ["hidden", succeed(ok)],
+  ["went-dark", succeed(ok)],
   ["timeout", fail(new Timeout({ url: "https://status.slow.example/api/v2/summary.json", afterMillis: 10_000 }))],
   ["http-error", fail(new HttpError({ url: "https://status.broken.example/api/v2/summary.json", status: 503 }))],
   ["network-error", fail(new NetworkError({ url: "https://status.unreachable.example/api/v2/summary.json", message: "Failed to fetch" }))],
@@ -124,14 +129,16 @@ export const worstCaseAnswers: ReadonlyMap<string, Effect.Effect<ReportedStatus,
 // What each probe answers with from now on, keyed by probe URL.
 const timedOut = (id: string) => new Timeout({ url: probeUrl(id), afterMillis: 10_000 })
 
-export const worstCaseProbeAnswers: ReadonlyMap<string, Effect.Effect<number, FetchError>> = new Map<
+export const worstCaseProbeAnswers: ReadonlyMap<string, Effect.Effect<ProbeAnswer, FetchError>> = new Map<
   string,
-  Effect.Effect<number, FetchError>
+  Effect.Effect<ProbeAnswer, FetchError>
 >([
   ...worstCaseProviders
-    .filter(({ id }) => !["silent", "zero-uptime", "never-loads", "huge-counts"].includes(id))
-    .map(({ id }) => [probeUrl(id), Effect.succeed(120)] as const),
-  [probeUrl("huge-counts"), Effect.succeed(98_765)],
+    .filter(({ id }) => !["silent", "zero-uptime", "never-loads", "huge-counts", "hidden", "went-dark"].includes(id))
+    .map(({ id }) => [probeUrl(id), Effect.succeed(ProbeAnswer.Read({ status: 200, latencyMillis: 120 }))] as const),
+  [probeUrl("huge-counts"), Effect.succeed(ProbeAnswer.Read({ status: 200, latencyMillis: 98_765 }))],
+  [probeUrl("hidden"), Effect.succeed(ProbeAnswer.Hidden({ latencyMillis: 140 }))],
+  [probeUrl("went-dark"), Effect.succeed(ProbeAnswer.Hidden({ latencyMillis: 1_400 }))],
   [probeUrl("silent"), Effect.fail(new HttpError({ url: probeUrl("silent"), status: 503 }))],
   [probeUrl("zero-uptime"), Effect.fail(timedOut("zero-uptime"))]
 ])
@@ -151,15 +158,27 @@ const seedProbes = (id: string): ReadonlyArray<ProbeResult> =>
       case "silent":
         // Fine at first, then failing: the silent outage starts mid-timeline.
         return i < 12
-          ? { _tag: "ProbeOk", at: when, latencyMillis: 90 + (i % 4) * 10 }
+          ? { _tag: "ProbeOk", at: when, latencyMillis: 90 + (i % 4) * 10, status: 200 }
           : { _tag: "ProbeFailed", at: when, error: new HttpError({ url: probeUrl(id), status: 503 }) }
+      case "hidden":
+        // Never readable, with one timeout: a hidden status can still fail.
+        return i === 5
+          ? { _tag: "ProbeFailed", at: when, error: timedOut(id) }
+          : { _tag: "ProbeReachable", at: when, latencyMillis: 90 + ((i * 41) % 110) }
+      case "went-dark":
+        // Readable, then a real error, then answers it won't let us read.
+        return i < 11
+          ? { _tag: "ProbeOk", at: when, latencyMillis: 100 + ((i * 29) % 80), status: 200 }
+          : i === 11
+          ? { _tag: "ProbeFailed", at: when, error: new HttpError({ url: probeUrl(id), status: 503 }) }
+          : { _tag: "ProbeReachable", at: when, latencyMillis: 900 + i * 25, lastReadAt: seedAt(11) }
       case "huge-counts":
-        return { _tag: "ProbeOk", at: when, latencyMillis: 60_000 + i * 2_000 }
+        return { _tag: "ProbeOk", at: when, latencyMillis: 60_000 + i * 2_000, status: 200 }
       default:
         // A jagged but healthy line, with one failure in the middle.
         return i === 9
           ? { _tag: "ProbeFailed", at: when, error: new NetworkError({ url: probeUrl(id), message: "Failed to fetch" }) }
-          : { _tag: "ProbeOk", at: when, latencyMillis: 80 + ((i * 37) % 90) }
+          : { _tag: "ProbeOk", at: when, latencyMillis: 80 + ((i * 37) % 90), status: i % 6 === 0 ? 401 : 200 }
     }
   })
 

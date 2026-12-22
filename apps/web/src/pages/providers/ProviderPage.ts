@@ -12,14 +12,14 @@ import {
   integerOrMissing,
   intervalLabel,
   isAffected,
-  latencyLabel,
   missing,
+  probeAnswerLabel,
   sinceLabel,
   timeLabel
 } from "@hearsay/core/format"
 import type { ProbeResult, ReportSample } from "@hearsay/core/domain/Observation"
 import { groupsOf, type Provider, type ProviderStoreError, statusPageOf } from "@hearsay/core/domain/Provider"
-import { claimsAtProbes, latestReport, slowLatencyMillis } from "@hearsay/core/domain/Signals"
+import { claimsAtProbes, latestReport, probeTone } from "@hearsay/core/domain/Signals"
 import { ListProviders } from "@hearsay/core/queries/ListProviders"
 import { probeInterval, WatchProbes } from "@hearsay/core/queries/WatchProbes"
 import { reportedInterval, WatchReported } from "@hearsay/core/queries/WatchReported"
@@ -42,13 +42,14 @@ const claimBar = (sample: ReportSample | undefined): Bar =>
     ? { tone: `claim-${indicatorTone(sample.status.indicator)}`, label: `${timeLabel(sample.at)}: ${sample.status.description}` }
     : { tone: "claim-error", label: `${timeLabel(sample.at)}: ${fetchErrorLabel(sample.error, "status page")}` }
 
-// How one probe went: fine, slow or failed.
-const probeOutcome = (probe: ProbeResult) =>
-  probe._tag === "ProbeFailed"
-    ? { tone: "failed", word: probe.error._tag, detail: fetchErrorLabel(probe.error, "probe") }
-    : probe.latencyMillis > slowLatencyMillis
-    ? { tone: "slow", word: "Slow", detail: latencyLabel(probe.latencyMillis) }
-    : { tone: "ok", word: "Ok", detail: latencyLabel(probe.latencyMillis) }
+// How one probe went, for its bar and its line in the log.
+const probeOutcome = (probe: ProbeResult) => {
+  const tone = probeTone(probe)
+  return probe._tag === "ProbeFailed"
+    ? { tone, word: probe.error._tag, detail: fetchErrorLabel(probe.error, "probe") }
+    // The pill is set in capitals, so the tone is its word too.
+    : { tone, word: tone, detail: probeAnswerLabel(probe) }
+}
 
 const probeBar = (probe: ProbeResult): Bar => {
   const outcome = probeOutcome(probe)

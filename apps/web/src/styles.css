@@ -1373,6 +1373,14 @@ p {
   grid-column: 3 / -1;
 }
 
+/* Too narrow for one line, the key folds into two even ones. */
+@media (max-width: 1180px) {
+  .board__row.board__columns > .legend {
+    display: grid;
+    grid-template-columns: max-content max-content;
+  }
+}
+
 .board__columns {
   row-gap: 6px;
 }
@@ -1520,6 +1528,12 @@ p {
 
 .probe-bars__bar--slow {
   background: var(--minor);
+}
+
+/* Hollow: something answered, but not with a status we could read. */
+.probe-bars__bar--reachable {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--probe);
 }
 
 .probe-bars__bar--failed {
@@ -1742,9 +1756,11 @@ p {
   background: var(--paper);
 }
 
-/* We see: ink, orange when slow, red when failed. */
+/* We see: ink, hollow with a hidden status, lilac when slow, coral when
+   failed. */
 .bars__bar--ok { background: var(--probe); }
 .bars__bar--slow { background: var(--minor); }
+.bars__bar--reachable { background: transparent; box-shadow: inset 0 0 0 1px var(--probe); }
 .bars__bar--failed { background: var(--critical); }
 
 /* They say: the page's own colours. */
@@ -1881,6 +1897,8 @@ p {
 
 .log__row--ok .log__pill { color: var(--soft); background: #efece6; }
 .log__row--ok .log__detail { color: var(--soft); }
+.log__row--reachable .log__pill { color: var(--soft); box-shadow: inset 0 0 0 1px var(--line-strong); }
+.log__row--reachable .log__detail { color: var(--soft); }
 .log__row--slow .log__pill { color: var(--minor-ink); background: var(--minor-soft); }
 .log__row--slow .log__detail { color: var(--minor-ink); }
 .log__row--failed .log__pill { color: var(--critical-ink); background: var(--critical-soft); }

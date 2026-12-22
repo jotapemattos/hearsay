@@ -1,40 +1,57 @@
 import { type FetchError, HttpError } from "#domain/FetchError"
-import { Context, Duration, Effect, Layer } from "effect"
+import { Context, Data, Duration, Effect, Layer } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 import { toFetchError } from "../../http/toFetchError.ts"
 
 const timeout = Duration.seconds(10)
 
+// What a service that's there answered with: a status we could read, or one
+// the browser kept from us.
+export type ProbeAnswer = Data.TaggedEnum<{
+  Read: { readonly status: number; readonly latencyMillis: number }
+  Hidden: { readonly latencyMillis: number }
+}>
+export const ProbeAnswer = Data.taggedEnum<ProbeAnswer>()
+
 // Checks a provider's own service from where hearsay runs: the "we see"
-// half.
-// A probe succeeds with its latency in milliseconds.
+// half. A 5xx fails; any other status is an answer, since a 401 or a 404 is
+// normal without a login.
 export class Prober extends Context.Service<Prober, {
-  probe(url: string): Effect.Effect<number, FetchError>
+  probe(url: string): Effect.Effect<ProbeAnswer, FetchError>
 }>()("hearsay/probes/Prober") {
-  // Probes with `fetch` in `no-cors` mode. In a browser, most APIs don't
-  // allow other origins to read their responses, but a no-cors request still
-  // completes, or fails, like any other: that's enough to measure
-  // reachability and latency. The response is opaque (status 0), so only a
-  // readable 5xx counts as an HTTP error. Bun has no origins and ignores the
-  // mode, so the terminal reads the real status.
+  // A browser only shows another origin's status if that origin allows it
+  // with CORS headers, and refuses the whole read otherwise. So a refused
+  // read is asked again in `no-cors` mode, which hides the status (it reads
+  // 0) but still tells an answer from silence. Bun has no origins, so the
+  // terminal always reads the status.
   static readonly layerFetch = Layer.effect(
     Prober,
     Effect.gen(function*() {
-      const client = yield* HttpClient.HttpClient
+      // Closing the scope aborts the request, so a body nobody reads isn't
+      // downloaded. GET, because several APIs refuse HEAD.
+      const client = HttpClient.withScope(yield* HttpClient.HttpClient)
 
-      const probe = Effect.fn("Prober.probe")(function*(url: string) {
-        const [elapsed] = yield* client.execute(HttpClientRequest.head(url)).pipe(
-          Effect.flatMap((response) =>
-            response.status >= 500 ? Effect.fail(new HttpError({ url, status: response.status })) : Effect.void
-          ),
-          Effect.timeout(timeout),
-          Effect.mapError((error) => error._tag === "HttpError" ? error : toFetchError(url, timeout)(error)),
-          // Measured with the Clock, so tests can drive it with TestClock.
+      // Each request has its own timeout: a slow address that hides its
+      // status is slow twice. Timed with the Clock, so tests can drive it
+      // with TestClock.
+      const ask = (url: string, mode: "cors" | "no-cors") =>
+        client.execute(HttpClientRequest.get(url)).pipe(
           Effect.timed,
-          Effect.provideService(FetchHttpClient.RequestInit, { mode: "no-cors", cache: "no-store" }),
+          Effect.timeout(timeout),
+          Effect.scoped,
+          Effect.provideService(FetchHttpClient.RequestInit, { mode, cache: "no-store" }),
           Effect.provideService(HttpClient.TracerPropagationEnabled, false)
         )
-        return Duration.toMillis(elapsed)
+
+      const probe = Effect.fn("Prober.probe")(function*(url: string) {
+        const [elapsed, { status }] = yield* ask(url, "cors").pipe(
+          Effect.catchReason("HttpClientError", "TransportError", () => ask(url, "no-cors")),
+          Effect.mapError(toFetchError(url, timeout))
+        )
+        const latencyMillis = Duration.toMillis(elapsed)
+        if (status === 0) return ProbeAnswer.Hidden({ latencyMillis })
+        if (status >= 500) return yield* new HttpError({ url, status })
+        return ProbeAnswer.Read({ status, latencyMillis })
       })
 
       return Prober.of({ probe })
@@ -43,6 +60,6 @@ export class Prober extends Context.Service<Prober, {
 
   // Answers from a table keyed by URL, for fixtures and tests. A URL missing
   // from the table never answers.
-  static readonly layerFixture = (answers: ReadonlyMap<string, Effect.Effect<number, FetchError>>) =>
+  static readonly layerFixture = (answers: ReadonlyMap<string, Effect.Effect<ProbeAnswer, FetchError>>) =>
     Layer.succeed(Prober, Prober.of({ probe: (url) => answers.get(url) ?? Effect.never }))
 }

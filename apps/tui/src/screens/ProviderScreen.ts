@@ -2,7 +2,7 @@ import { RetryReportedStatus } from "@hearsay/core/commands/RetryReportedStatus"
 import type { ProbeResult, ReportSample } from "@hearsay/core/domain/Observation"
 import { type Provider, type ProviderStoreError, statusPageOf } from "@hearsay/core/domain/Provider"
 import { latestReport } from "@hearsay/core/domain/Signals"
-import { fetchErrorLabel, host, indicatorTone, latencyLabel, missing, timeLabel, uptimeLabel } from "@hearsay/core/format"
+import { fetchErrorLabel, host, indicatorTone, latencyLabel, missing, probeAnswerLabel, timeLabel } from "@hearsay/core/format"
 import { ListProviders } from "@hearsay/core/queries/ListProviders"
 import { WatchProbes } from "@hearsay/core/queries/WatchProbes"
 import { WatchReported } from "@hearsay/core/queries/WatchReported"
@@ -130,10 +130,10 @@ export const ProviderScreen = OpenTui.component({
           h.span.style({ fg: toneColor(summary.claim.tone) }).children("● "),
           summary.claim.text
         ),
-        line("Uptime", summary.probes === undefined ? "No probe URL" : uptimeLabel(summary.probes.uptime)),
+        line("Uptime", summary.probes?.uptime ?? "No probe URL"),
         line(
           "Latency",
-          latencyLabel(latest?._tag === "ProbeOk" ? latest.latencyMillis : undefined)
+          latencyLabel(latest === undefined || latest._tag === "ProbeFailed" ? undefined : latest.latencyMillis)
         )
       ),
       // The two timelines, sample for sample, oldest on the left.
@@ -149,8 +149,8 @@ export const ProviderScreen = OpenTui.component({
           "We see",
           ...(summary.probes === undefined
             ? [h.span.style({ fg: color.muted }).children("no probe")]
-            : sparkline(summary.probes.latencies).map(({ char, failed }) =>
-              h.span.style({ fg: failed ? color.red : color.green }).children(char)
+            : sparkline(summary.probes.recent).map(({ char, tone }) =>
+              h.span.style({ fg: tone === "failed" ? color.red : tone === "reachable" ? color.text : color.green }).children(char)
             ))
         )
       ),
@@ -173,10 +173,10 @@ export const ProviderScreen = OpenTui.component({
             : probes.toReversed().slice(0, logLength).map((probe) =>
               h.box.style({ flexDirection: "row", flexShrink: 0 }).children(
                 h.text.style({ width: 14, flexShrink: 0, fg: color.muted }).children(timeLabel(probe.at)),
-                h.text.style({ width: 30, flexShrink: 0, fg: probe._tag === "ProbeOk" ? color.text : color.red }).children(
-                  probe._tag === "ProbeOk" ? "OK" : fetchErrorLabel(probe.error, "probe")
+                h.text.style({ width: 30, flexShrink: 0, fg: probe._tag === "ProbeFailed" ? color.red : color.text }).children(
+                  probe._tag === "ProbeFailed" ? fetchErrorLabel(probe.error, "probe") : probe._tag === "ProbeOk" ? "OK" : "Reachable"
                 ),
-                h.text.style({ fg: color.muted }).children(probe._tag === "ProbeOk" ? latencyLabel(probe.latencyMillis) : missing)
+                h.text.style({ fg: color.muted }).children(probe._tag === "ProbeFailed" ? missing : probeAnswerLabel(probe))
               )
             ))
         )

@@ -47,7 +47,7 @@ describe("verdictOf", () => {
 })
 
 describe("medianLatency", () => {
-  const ok = (latencyMillis: number) => ({ _tag: "ProbeOk" as const, at: at(0), latencyMillis })
+  const ok = (latencyMillis: number) => ({ _tag: "ProbeOk" as const, at: at(0), latencyMillis, status: 200 })
 
   it("skips failed probes", () => {
     assert.strictEqual(medianLatency({ probes: [ok(300), ...failing.probes, ok(100), ok(200)] }), 200)

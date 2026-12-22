@@ -1,5 +1,5 @@
 import type { ObservedStatus, ProbeResult, ReportedTimeline, ReportSample } from "./Observation.ts"
-import { DateTime } from "effect"
+import { DateTime, Match } from "effect"
 
 // Pure readings of the timelines. Views, the silent-outage strip and tests
 // all derive what they show from these, never from a copy in a Model.
@@ -8,19 +8,26 @@ export const latestReport = (timeline: ReportedTimeline): ReportSample | undefin
 
 export const latestProbe = (observed: ObservedStatus): ProbeResult | undefined => observed.probes.at(-1)
 
-// Share of successful probes, from 0 to 1, or undefined with no probes yet.
+// Share of probes that didn't fail, from 0 to 1, or undefined with no probes
+// yet. With hidden statuses among them it's the most it could be: see
+// `hidesStatus`.
 export const uptime = (observed: ObservedStatus): number | undefined =>
   observed.probes.length === 0
     ? undefined
-    : observed.probes.filter((probe) => probe._tag === "ProbeOk").length / observed.probes.length
+    : observed.probes.filter((probe) => probe._tag !== "ProbeFailed").length / observed.probes.length
+
+// Whether any probe got an answer whose status we couldn't read.
+export const hidesStatus = (observed: ObservedStatus): boolean =>
+  observed.probes.some((probe) => probe._tag === "ProbeReachable")
 
 // Latency per probe, oldest first; a failed probe has none.
 export const latencies = (observed: ObservedStatus): ReadonlyArray<number | undefined> =>
-  observed.probes.map((probe) => (probe._tag === "ProbeOk" ? probe.latencyMillis : undefined))
+  observed.probes.map((probe) => (probe._tag === "ProbeFailed" ? undefined : probe.latencyMillis))
 
 // A silent outage: the vendor's page answers and claims all is well, but
 // our own recent probes mostly fail. Looked at over the last `window`
-// probes, once at least `minimumProbes` of them exist.
+// probes, once at least `minimumProbes` of them exist. An answer with a
+// hidden status isn't a failure: we can't accuse a vendor on a guess.
 export const silentOutage = {
   window: 5,
   minimumProbes: 3,
@@ -49,7 +56,7 @@ export const looksLikeItsMe = (reports: ReadonlyArray<ReportSample | undefined>)
   reports.length > 0 &&
   reports.every((report) => report?._tag === "ReportFailed" && report.error._tag === "NetworkError")
 
-// The median latency of the successful probes, the "p50" beside each row.
+// The median latency of the probes that got an answer, the "p50" beside each row.
 export const medianLatency = (observed: ObservedStatus): number | undefined => {
   const sorted = latencies(observed).filter((latency) => latency !== undefined).toSorted((a, b) => a - b)
   if (sorted.length === 0) return undefined
@@ -59,6 +66,17 @@ export const medianLatency = (observed: ObservedStatus): number | undefined => {
 
 // A probe that answers, but slower than this, counts as slow.
 export const slowLatencyMillis = 1000
+
+// How one probe went, in a word, for whatever draws it. A hidden status
+// outranks slowness: it's the bigger caveat, and the latency is still shown.
+export type ProbeTone = "ok" | "slow" | "reachable" | "failed"
+
+export const probeTone = (probe: ProbeResult): ProbeTone =>
+  Match.valueTags(probe, {
+    ProbeOk: ({ latencyMillis }): ProbeTone => latencyMillis > slowLatencyMillis ? "slow" : "ok",
+    ProbeReachable: (): ProbeTone => "reachable",
+    ProbeFailed: (): ProbeTone => "failed"
+  })
 
 // What the status page was claiming when each probe ran: its latest read at
 // or before that moment. Lining the claims up with the probes lets both

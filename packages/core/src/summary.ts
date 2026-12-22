@@ -1,8 +1,8 @@
-import type { ObservedStatus, ReportedTimeline } from "#domain/Observation"
+import type { ObservedStatus, ProbeResult, ReportedTimeline } from "#domain/Observation"
 import type { Provider } from "#domain/Provider"
-import { isSilentOutage, latencies, latestReport, uptime } from "#domain/Signals"
+import { hidesStatus, isSilentOutage, latestProbe, latestReport, uptime } from "#domain/Signals"
 import type { AsyncResult } from "effect/reactivity"
-import { count, fetchErrorLabel, indicatorTone, type Tone } from "./format.ts"
+import { count, fetchErrorLabel, indicatorTone, type Tone, uptimeLabel } from "./format.ts"
 
 export type ClaimTone = Tone | "error" | "loading"
 
@@ -14,7 +14,12 @@ export interface ProviderSummary {
   readonly incidents: string | undefined
   // `undefined` when the provider has no probe URL.
   readonly probes:
-    | { readonly latencies: ReadonlyArray<number | undefined>; readonly uptime: number | undefined }
+    | {
+      readonly recent: ReadonlyArray<ProbeResult>
+      readonly uptime: string
+      // The latest probe got an answer but not its status.
+      readonly hidden: boolean
+    }
     | undefined
   readonly silent: boolean
 }
@@ -45,7 +50,13 @@ export const summarize = (
       : undefined,
     probes: provider.probeUrl === undefined
       ? undefined
-      : { latencies: observed === undefined ? [] : latencies(observed), uptime: observed === undefined ? undefined : uptime(observed) },
+      : observed === undefined
+      ? { recent: [], uptime: uptimeLabel(undefined), hidden: false }
+      : {
+        recent: observed.probes,
+        uptime: uptimeLabel(uptime(observed), hidesStatus(observed)),
+        hidden: latestProbe(observed)?._tag === "ProbeReachable"
+      },
     silent: reported !== undefined && observed !== undefined && isSilentOutage(reported, observed)
   }
 }

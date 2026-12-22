@@ -1,4 +1,4 @@
-import { latestProbe, medianLatency } from "@hearsay/core/domain/Signals"
+import { hidesStatus, latestProbe, medianLatency } from "@hearsay/core/domain/Signals"
 import type { ObservedStatus } from "@hearsay/core/domain/Observation"
 import { RetryReportedStatus } from "@hearsay/core/commands/RetryReportedStatus"
 import { Provider, statusPageOf } from "@hearsay/core/domain/Provider"
@@ -10,7 +10,7 @@ import { AsyncResult } from "effect/reactivity"
 import { UiSchema, type View } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { AppRoute } from "../routes.ts"
-import { fetchErrorLabel, host, latencyLabel, missing, uptimeLabel } from "@hearsay/core/format"
+import { fetchErrorLabel, host, latencyLabel, missing, probeAnswerLabel } from "@hearsay/core/format"
 import { ProbeBars } from "./ProbeBars.ts"
 
 export const ProviderRowMessage = UiSchema.TaggedEnum({
@@ -94,12 +94,14 @@ export const ProviderRow = Html.component({
     const weSee: View.Input<ProviderRowMessage> = probeArgs(provider) === undefined
       ? h.span.class("muted").children("No probe")
       : probed
-      ? h.span.attr("title", probeTitle(observed.value)).children(ProbeBars(h, summary.probes?.latencies ?? []))
+      ? h.span.attr("title", probeTitle(observed.value)).children(ProbeBars(h, observed.value.probes))
       : AsyncResult.isFailure(observed)
       ? missing
       : skeleton(h, "80%")
     const p50 = probed ? latencyLabel(medianLatency(observed.value)) : missing
-    const share = summary.probes === undefined ? missing : uptimeLabel(summary.probes.uptime)
+    const share = summary.probes?.uptime ?? missing
+    // "≤100%" needs its reason close by.
+    const shareTitle = probed && hidesStatus(observed.value) ? "At most: some answers hid their status" : undefined
 
     return h.li.class("board__row", summary.silent && "row--silent").attr("aria-busy", loading ? "true" : "false")
       .children(
@@ -111,7 +113,7 @@ export const ProviderRow = Html.component({
         h.span.class("board__say").attr("role", claim.failed ? "alert" : "status").children(theySay),
         h.span.class("board__see").children(weSee),
         h.span.class("board__num", "mono").children(p50),
-        h.span.class("board__num", "mono").children(share),
+        h.span.class("board__num", "mono").attr("title", shareTitle).children(share),
         h.span.class("board__group").attr("title", provider.group).children(provider.group ?? "")
       )
   }
@@ -121,9 +123,7 @@ const probeTitle = (observed: ObservedStatus): string => {
   const probe = latestProbe(observed)
   return probe === undefined
     ? missing
-    : probe._tag === "ProbeOk"
-    ? `Last probe: ${latencyLabel(probe.latencyMillis)}`
-    : `Last probe: ${fetchErrorLabel(probe.error, "probe")}`
+    : `Last probe: ${probe._tag === "ProbeFailed" ? fetchErrorLabel(probe.error, "probe") : probeAnswerLabel(probe)}`
 }
 
 // A row before its provider is known, sized like a real one: the same six
