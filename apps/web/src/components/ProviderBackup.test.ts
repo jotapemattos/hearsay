@@ -147,6 +147,20 @@ layer(BackupPlayTest, { buildPerTest: true })("ProviderBackup in a Play", (it) =
       assert.strictEqual(yield* kv.get("hearsay/providers-unreadable"), "{corrupt")
     }))
 
+  // The page's list is the one it loaded: another tab may have saved since.
+  it.effect("adds to a list saved elsewhere when the first screen still shows none", () =>
+    Effect.gen(function*() {
+      const store = yield* ProviderStore
+      yield* store.replaceAll([])
+      const play = yield* HtmlPlay.make(ProviderBackup, { providers: [], importOnly: true })
+      yield* store.replaceAll([github, vercel])
+      yield* play.click(HtmlLocator.role("button", { name: "Import a list" }))
+      yield* TestFiles.choose([exported([fly])])
+      yield* play.expect(HtmlLocator.role("radiogroup")).toBeAbsent()
+      yield* play.click(HtmlLocator.role("button", { name: "Import" }))
+      assert.deepStrictEqual(yield* store.list, [github, vercel, fly])
+    }))
+
   it.effect("replaces the list with the file when Replace is picked, and counts what goes", () =>
     Effect.gen(function*() {
       const store = yield* ProviderStore
