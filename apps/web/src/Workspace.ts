@@ -14,11 +14,13 @@ import { count, intervalLabel } from "@hearsay/core/format"
 import { probeInterval } from "@hearsay/core/queries/WatchProbes"
 import { Effect, Layer, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
-import { Component } from "effect/ui"
+import { Component, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { DashboardPage, StartOver } from "./pages/DashboardPage.ts"
 import { ProviderPage } from "./pages/providers/ProviderPage.ts"
 import { AppRoute } from "./routes.ts"
+
+export const WorkspaceMessage = UiSchema.TaggedEnum({ FoundList: {} })
 
 // Everything below one dataset: the shell, the routed pages and the services
 // they share. `App` keys it by dataset, so a new dataset starts a fresh
@@ -26,13 +28,26 @@ import { AppRoute } from "./routes.ts"
 const WorkspaceNoDeps = Html.component({
   name: "Workspace",
   props: Schema.Struct({ dataset: Dataset, route: AppRoute }),
-  model: Schema.Null,
-  message: Schema.Never,
-  queries: { providers: { query: ListProviders, args: () => ({}) } }
+  // Whether there has been a list, even one that couldn't be read. It outlives
+  // the pages, so the dashboard can tell a list just emptied from a first visit.
+  model: Schema.Struct({ hadList: Schema.Boolean }),
+  message: WorkspaceMessage,
+  queries: {
+    providers: {
+      query: ListProviders,
+      args: () => ({}),
+      onChange: (result) =>
+        AsyncResult.isFailure(result) || (AsyncResult.isSuccess(result) && result.value.length > 0)
+          ? WorkspaceMessage.FoundList()
+          : undefined
+    }
+  }
 }).make({
-  init: () => null,
-  update: ($) => $.model,
-  view: (h) => {
+  init: () => ({ hadList: false }),
+  update: {
+    FoundList: ($) => $.model.hadList ? $.model : $.evolve({ hadList: true })
+  },
+  view: (h, model) => {
     const providers = AsyncResult.isSuccess(h.queries.providers) ? h.queries.providers.value : []
     // With nothing on the list the dashboard itself offers adding and
     // importing, so the top bar doesn't repeat them.
@@ -66,7 +81,7 @@ const WorkspaceNoDeps = Html.component({
       h.main.class("page").children(
         // Pages are keyed by path, so a new path mounts a fresh page.
         AppRoute.match(h.props.route, {
-          Index: (route) => DashboardPage(h, { key: AppRoute.printPath(route) }),
+          Index: (route) => DashboardPage(h, { key: AppRoute.printPath(route), props: { hadList: model.hadList } }),
           Provider: (route) => ProviderPage(h, { key: AppRoute.printPath(route), props: { id: route.params.id } }),
           NotFound: () =>
             h.section.class("band", "empty").children(
