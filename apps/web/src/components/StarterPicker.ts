@@ -16,7 +16,8 @@ export const StarterPickerMessage = UiSchema.TaggedEnum({
   FailedAddStarters: { message: Schema.String }
 })
 
-// Saves the picked starter providers, under `group` if one was named.
+// Saves the picked starter providers, under `group` if one was named. One that's
+// already saved stays as it is: another tab may have added and edited it.
 export class AddStarterProviders extends Command.Service<AddStarterProviders>()(
   "providers/AddStarterProviders",
   {
@@ -29,11 +30,14 @@ export class AddStarterProviders extends Command.Service<AddStarterProviders>()(
     Effect.gen(function*() {
       const store = yield* ProviderStore
       return ({ group, ids }) =>
-        Effect.forEach(
-          starterProviders.filter(({ id }) => ids.includes(id)),
-          (provider) => store.save(group.trim() === "" ? provider : { ...provider, group: group.trim() }),
-          { discard: true }
-        ).pipe(
+        store.list.pipe(
+          Effect.flatMap((saved) =>
+            Effect.forEach(
+              starterProviders.filter(({ id }) => ids.includes(id) && !saved.some((provider) => provider.id === id)),
+              (provider) => store.save(group.trim() === "" ? provider : { ...provider, group: group.trim() }),
+              { discard: true }
+            )
+          ),
           Effect.match({
             onSuccess: () => StarterPickerMessage.SucceededAddStarters(),
             onFailure: (error) => StarterPickerMessage.FailedAddStarters({ message: error.message })

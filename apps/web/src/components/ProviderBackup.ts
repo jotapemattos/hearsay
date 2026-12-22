@@ -94,7 +94,8 @@ const closed = BackupDialog.Closed()
 export const ProviderBackup = Html.component({
   name: "ProviderBackup",
   // The list as it is now, or empty when it couldn't be read.
-  // `importOnly` leaves Export out, where there's nothing to export.
+  // `importOnly` leaves Export out, where there's nothing to export, and always
+  // adds: another tab may have saved a list since this one was read.
   props: Schema.Struct({ providers: Schema.Array(Provider), importOnly: Schema.optionalKey(Schema.Boolean) }),
   model: Schema.Struct({
     dialog: BackupDialog,
@@ -126,7 +127,7 @@ export const ProviderBackup = Html.component({
     ReadProviderFile: ($, { name, providers }) =>
       $.evolve({
         dialog: BackupDialog.Confirming({ name, providers }),
-        mode: defaultImportMode($.props.providers, providers),
+        mode: $.props.importOnly ? "add" : defaultImportMode($.props.providers, providers),
         choices: $.props.providers.length > 0,
         problem: null
       }),
@@ -210,7 +211,9 @@ export const ProviderBackup = Html.component({
                     parts.title(h.h2).children(`Import ${count(providers.length, "provider")}?`),
                     ...(!model.choices
                       ? [parts.description(h.p.class("muted")).children(
-                        `The ${count(providers.length, "provider")} in ${name} become your list.`
+                        model.mode === "add"
+                          ? `This adds the ${count(providers.length, "provider")} in ${name} to your list.`
+                          : `The ${count(providers.length, "provider")} in ${name} become your list.`
                       )]
                       : [
                         parts.description(h.p.class("muted")).children(`What should ${name} do to your list?`),
