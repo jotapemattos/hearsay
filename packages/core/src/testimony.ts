@@ -52,16 +52,20 @@ const hiddenDetail = (observed: ObservedStatus): string => {
     : which
 }
 
-// While our requests aren't getting through, the other suspect: a browser
-// reports one its own extension blocked just as it does a dead service.
-const blockedDetail = (observed: ObservedStatus): string => {
+// Who to suspect while our requests aren't getting through: our own
+// connection when the headline does too, otherwise the service or an
+// extension. A browser reports a request its own extension blocked just as
+// it does a dead service.
+const suspectDetail = (observed: ObservedStatus, itsMe: boolean): string => {
   const latest = latestProbe(observed)
-  return latest?._tag === "ProbeFailed" && latest.error._tag === "NetworkError"
-    ? "It may be down, or a browser extension may be blocking the request."
-    : ""
+  if (latest?._tag !== "ProbeFailed" || latest.error._tag !== "NetworkError") return ""
+  return itsMe
+    ? "Probably your connection: not one status page could be reached."
+    : "It may be down, or a browser extension may be blocking the request."
 }
 
-export const weSee = (observed: ObservedStatus): Evidence => {
+// `itsMe` is the headline's: see `looksLikeItsMe`.
+export const weSee = (observed: ObservedStatus, itsMe = false): Evidence => {
   const total = observed.probes.length
   const failures = observed.probes.flatMap((probe) => probe._tag === "ProbeFailed" ? [errorName(probe.error)] : [])
   const tally = new Map<string, number>()
@@ -71,7 +75,7 @@ export const weSee = (observed: ObservedStatus): Evidence => {
   const slow = latencies(observed).filter((latency) => latency !== undefined && latency > slowLatencyMillis).length
   const detail = [
     kinds.length > 0 ? `${kinds.join(", ")}.` : "",
-    blockedDetail(observed),
+    suspectDetail(observed, itsMe),
     hiddenDetail(observed),
     slow > 0 ? `${integerOrMissing(slow)} slower than ${latencyLabel(slowLatencyMillis)}.` : "",
     median === undefined ? "" : `p50 ${latencyLabel(median)}.`
