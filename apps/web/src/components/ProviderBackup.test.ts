@@ -22,7 +22,7 @@ const github: Provider = {
   group: "work",
   kind: "statuspage",
   statusUrl: "https://www.githubstatus.com",
-  probeUrl: "https://api.github.com"
+  probeUrl: "https://api.github.com/rate_limit"
 }
 const fly: Provider = { id: "fly-io", name: "Fly.io", group: "side projects", kind: "statuspage", statusUrl: "https://status.flyio.net" }
 const vercel: Provider = { id: "vercel", name: "Vercel", group: "work", kind: "statuspage", statusUrl: "https://www.vercel-status.com" }

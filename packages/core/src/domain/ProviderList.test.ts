@@ -1,6 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Effect } from "effect"
 import { groupsOf, type Provider } from "./Provider.ts"
+import { defaultProviders } from "../providers/services/ProviderStore.ts"
 import { decodeProviderList, encodeProviderList, providerListFormat } from "./ProviderList.ts"
 
 const github: Provider = {
@@ -9,7 +10,7 @@ const github: Provider = {
   group: "work",
   kind: "statuspage",
   statusUrl: "https://www.githubstatus.com",
-  probeUrl: "https://api.github.com"
+  probeUrl: "https://api.github.com/rate_limit"
 }
 const fly: Provider = { id: "fly-io", name: "Fly.io", group: "side projects", kind: "statuspage", statusUrl: "https://status.flyio.net" }
 
@@ -30,6 +31,44 @@ describe("ProviderList", () => {
   it.effect("reads a list saved before versions, as a bare array", () =>
     Effect.gen(function*() {
       assert.deepStrictEqual(yield* decodeProviderList(JSON.stringify([fly, github])), [fly, github])
+    }))
+
+  it.effect("moves probes off the defaults hearsay retired, in both shapes", () =>
+    Effect.gen(function*() {
+      const moves = [
+        ["https://api.github.com", "https://api.github.com/rate_limit"],
+        ["https://registry.npmjs.org/-/ping", "https://registry.npmjs.org/ini/latest"],
+        ["https://api.vercel.com", "https://api.vercel.com/v2/user"],
+        ["https://api.cloudflare.com/client/v4", "https://www.cloudflare.com/cdn-cgi/trace"],
+        ["https://api.openai.com/v1", "https://api.openai.com/v1/models"]
+      ] as const
+      const saved = moves.map(([probeUrl], i) => ({ ...fly, id: `p${i}`, probeUrl }))
+      for (const text of [document(saved), JSON.stringify(saved)]) {
+        const providers = yield* decodeProviderList(text)
+        assert.deepStrictEqual(providers.map(({ probeUrl }) => probeUrl), moves.map(([, to]) => to))
+      }
+    }))
+
+  it.effect("leaves every other probe address as it was", () =>
+    Effect.gen(function*() {
+      const own = [
+        "https://api.github.com/",
+        "https://api.github.com/zen",
+        "http://api.github.com",
+        "https://api.vercel.com/v9/projects",
+        "https://api.netlify.com/api/v1",
+        "https://api.anthropic.com",
+        "https://my-app.vercel.app/api/health"
+      ]
+      const providers = yield* decodeProviderList(document(own.map((probeUrl, i) => ({ ...fly, id: `p${i}`, probeUrl }))))
+      assert.deepStrictEqual(providers.map(({ probeUrl }) => probeUrl), own)
+      assert.deepStrictEqual(yield* decodeProviderList(document([fly])), [fly])
+    }))
+
+  it.effect("ships no default it would move", () =>
+    Effect.gen(function*() {
+      const defaults = yield* defaultProviders
+      assert.deepStrictEqual(yield* Effect.flatMap(encodeProviderList(defaults), decodeProviderList), defaults)
     }))
 
   it.effect("keeps a provider under no group that way", () =>

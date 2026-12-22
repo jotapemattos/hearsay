@@ -16,7 +16,7 @@ const provider = (id: string, name: string, group: string): Provider => ({
   kind: "statuspage",
   statusUrl: `https://status.${id}.example`
 })
-const github = { ...provider("github", "GitHub", "work"), probeUrl: "https://api.github.com" }
+const github = { ...provider("github", "GitHub", "work"), probeUrl: "https://api.github.com/rate_limit" }
 const vercel = provider("vercel", "Vercel", "work")
 const fly = provider("fly-io", "Fly.io", "side projects")
 const sakura = provider("sakura", "さくらインターネット 稼働状況", "🚀 side projects")
