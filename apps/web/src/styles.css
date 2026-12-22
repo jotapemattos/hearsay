@@ -617,16 +617,20 @@ p {
 
 .first-run {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 440px);
+  grid-template:
+    "text choices" auto
+    "specimen choices" auto / minmax(0, 1fr) minmax(0, 440px);
   align-content: center;
   align-items: center;
-  gap: 48px 80px;
+  gap: 40px 80px;
   min-height: calc(100svh - var(--bar) - 1px);
   padding-block: 64px;
   isolation: isolate;
 }
 
 .first-run__text {
+  grid-area: text;
+  align-self: end;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -643,25 +647,135 @@ p {
 
 .first-run__lede {
   max-width: 30rem;
-  margin: 0 0 28px;
+  margin: 0;
   color: var(--body);
   font-size: 17px;
   line-height: 26px;
 }
 
-.first-run__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
+/* The ways to start, in one card: the starters, then your own. */
+.choices-card {
+  grid-area: choices;
+  min-width: 0;
+  border: 1px solid var(--line-strong);
+  background: #ffffff;
+  box-shadow: 0 10px 30px -22px rgb(14 14 14 / 0.35);
 }
 
-.first-run__actions .button {
-  min-height: 40px;
-  padding-inline: 18px;
+.starters,
+.own {
+  padding: 24px;
+}
+
+.own {
+  border-top: 1px solid var(--line);
+  background: var(--paper);
+}
+
+.choices-card .choice__title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 24px;
+}
+
+.starters__list {
+  margin: 10px -24px 14px;
+  padding: 0;
+  list-style: none;
+}
+
+/* A row is the checkbox's label: a press anywhere on it toggles it. */
+.starters__row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0 24px;
+  cursor: pointer;
+  transition: background-color var(--hover) ease;
+}
+
+.starters__row:has(.check:focus-visible) {
+  background: var(--accent-tint);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .starters__row:hover {
+    background: var(--accent-tint);
+  }
+}
+
+.starters__name,
+.starters__page {
+  transition: opacity var(--hover) ease;
+}
+
+.starters__name {
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.starters__page {
+  min-width: 0;
+  margin-left: auto;
+  overflow: hidden;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 12px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* A row that's left out fades back, as in the export dialog. */
+.starters__row:has(.check[data-unchecked]) :is(.starters__name, .starters__page) {
+  opacity: 0.5;
+}
+
+/* The group is a side question, so it takes one line. */
+.field.starters__group {
+  flex-direction: row;
+  align-items: center;
+  gap: 16px;
+}
+
+.starters__group .field__top {
+  gap: 8px;
+}
+
+.starters__group input {
+  flex: 1;
+}
+
+.starters .form__problem {
+  margin-top: 16px;
+}
+
+.starters__add,
+.own__actions .button {
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+}
+
+.starters__add {
+  margin-top: 16px;
+}
+
+.own__actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 14px;
 }
 
 /* An example of the comparison, built from the dashboard's own parts. */
 .specimen {
+  grid-area: specimen;
+  align-self: start;
+  width: 100%;
+  max-width: 440px;
   min-width: 0;
   margin: 0;
   padding: 6px;
@@ -707,12 +821,41 @@ p {
 
 @media (max-width: 900px) {
   .first-run {
-    grid-template-columns: minmax(0, 1fr);
-    padding-block: 40px;
+    grid-template:
+      "text"
+      "choices"
+      "specimen" / minmax(0, 1fr);
+    gap: 20px;
+    padding-block: 20px 40px;
   }
 
-  .specimen {
+  .first-run__title {
+    margin-bottom: 14px;
+  }
+
+  .choices-card {
     max-width: 440px;
+  }
+
+  .starters,
+  .own {
+    padding: 16px 20px;
+  }
+
+  .starters__list {
+    margin: 4px -20px 10px;
+  }
+
+  .starters__row {
+    padding-inline: 20px;
+  }
+}
+
+/* A short window gives up its margins before it cuts off a choice. */
+@media (min-width: 901px) and (max-height: 760px) {
+  .first-run {
+    row-gap: 28px;
+    padding-block: 32px;
   }
 }
 
@@ -723,6 +866,7 @@ p {
 }
 
 .first-run__text > *,
+.choices-card,
 .specimen {
   animation: page-in 320ms var(--ease-out) backwards;
 }
@@ -735,16 +879,12 @@ p {
   animation-delay: 80ms;
 }
 
-.first-run__text > :nth-child(4) {
+.choices-card {
   animation-delay: 120ms;
 }
 
-.first-run__text > :nth-child(n + 5) {
-  animation-delay: 150ms;
-}
-
 .specimen {
-  animation-delay: 180ms;
+  animation-delay: 160ms;
 }
 
 /* Buttons: squared-off, ink by default. */
@@ -2246,46 +2386,8 @@ p {
   background: var(--accent-tint);
 }
 
-/* The starters: a few rows with no folders over them. */
-.starters {
-  min-height: 0;
-  margin: 0;
-  padding: 8px 0;
-  border-top: 1px solid var(--line);
-  list-style: none;
-}
-
-.starters .export__row--provider,
 .export__folder--loose .export__row--provider {
   padding-left: 32px;
-}
-
-/* The form fills the capped popup, so a short window scrolls the rows rather
-   than pushing the field and buttons out of it; shorter still, all of it. */
-.starters-form {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  overflow-y: auto;
-}
-
-.starters-form > * {
-  flex-shrink: 0;
-}
-
-.starters-form > .starters {
-  flex-shrink: 1;
-  min-height: 64px;
-  overflow-y: auto;
-}
-
-.starter-group {
-  padding: 16px 32px 20px;
-  border-top: 1px solid var(--line);
-}
-
-.starters + .popup__footer .form__problem {
-  margin-right: auto;
 }
 
 /* Each folder's row stays in view while its providers scroll under it. */
@@ -3184,6 +3286,7 @@ p {
   .dashboard > *,
   .detail > *,
   .first-run__text > *,
+  .choices-card,
   .specimen {
     animation-name: fade-in;
   }

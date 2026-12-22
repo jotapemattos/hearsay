@@ -162,7 +162,8 @@ const FirstVisitTest = Layer.mergeAll(
 layer(FirstVisitTest, { buildPerTest: true })("App on a first visit", (it) => {
   const button = (name: string) => HtmlLocator.role("button", { name })
   const checkbox = (name: string) => HtmlLocator.role("checkbox", { name })
-  // The page's own trigger; the footer offers none while the list is empty.
+  // The page's own trigger, beside the starters; the footer offers none while
+  // the list is empty.
   const addProvider = button("Add provider")
 
   it.effect("starts with nothing and offers the picked starters", () =>
@@ -173,7 +174,6 @@ layer(FirstVisitTest, { buildPerTest: true })("App on a first visit", (it) => {
       yield* play.expect(button("Import a list")).toExist()
       yield* play.expect(button("Export")).toBeAbsent()
 
-      yield* play.click(addProvider)
       yield* play.expect(checkbox("GitHub")).toHaveAttribute("aria-checked", "true")
       yield* play.expect(checkbox("Claude")).toHaveAttribute("aria-checked", "true")
       yield* play.click(checkbox("Cloudflare"))
@@ -193,7 +193,6 @@ layer(FirstVisitTest, { buildPerTest: true })("App on a first visit", (it) => {
   it.effect("adds the starters under no group, so the board has no folders", () =>
     Effect.gen(function*() {
       const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
-      yield* play.click(addProvider)
       yield* play.click(button("Add 3 providers"))
       yield* play.expect(HtmlLocator.role("link", { name: "Claude" })).toExist()
       yield* play.expect(HtmlLocator.role("group", { name: "Folders" })).toBeAbsent()
@@ -205,7 +204,6 @@ layer(FirstVisitTest, { buildPerTest: true })("App on a first visit", (it) => {
   it.effect("files the starters under a group named on the way", () =>
     Effect.gen(function*() {
       const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
-      yield* play.click(addProvider)
       yield* play.type(HtmlLocator.role("textbox", { name: "Group" }), " side projects ")
       yield* play.click(button("Add 3 providers"))
       yield* play.expect(HtmlLocator.role("button", { name: /^side projects, 3 providers/ })).toExist()
@@ -216,13 +214,12 @@ layer(FirstVisitTest, { buildPerTest: true })("App on a first visit", (it) => {
   it.effect("goes on to the form for a provider of one's own", () =>
     Effect.gen(function*() {
       const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
-      yield* play.click(addProvider)
       for (const name of ["GitHub", "Claude", "Cloudflare"]) yield* play.click(checkbox(name))
-      yield* play.expect(button("Add providers")).toBeDisabled()
-      yield* play.click(button("Add your own"))
+      yield* play.expect(button("Pick at least one")).toBeDisabled()
+      yield* play.click(addProvider)
       yield* play.expect(HtmlLocator.role("dialog", { name: "Add a provider" })).toExist()
-      yield* play.expect(checkbox("GitHub")).toBeAbsent()
-      yield* play.expect(HtmlLocator.role("textbox", { name: "Name" })).toBeFocused()
+      // The kit moves focus here in a browser; the test host doesn't run that.
+      yield* play.expect(HtmlLocator.role("textbox", { name: "Name" })).toHaveAttribute("autofocus", "")
       const store = yield* KeyValueStore.KeyValueStore
       assert.isUndefined(yield* store.get("hearsay/providers"))
     }))
@@ -290,7 +287,6 @@ layer(ProbeCheckTest, { buildPerTest: true })("App checking a probe address", (i
   const openForm = Effect.gen(function*() {
     const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
     yield* play.click(HtmlLocator.role("button", { name: "Add provider" }))
-    yield* play.click(HtmlLocator.role("button", { name: "Add your own" }))
     yield* play.type(field("Name"), "Example")
     yield* play.type(field("Status page"), "https://status.example.com")
     return play

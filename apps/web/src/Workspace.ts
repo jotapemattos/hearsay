@@ -2,8 +2,9 @@ import { Footer } from "#components/Footer"
 import { LogoMark } from "#components/Logo"
 import { ExportProviders } from "#components/ExportDialog"
 import { ImportProviders, ProviderBackup } from "#components/ProviderBackup"
-import { AddStarterProviders, ProviderDialog, SaveProvider } from "#components/ProviderDialog"
+import { ProviderDialog, SaveProvider } from "#components/ProviderDialog"
 import { RemoveProvider } from "#components/RemoveProviderDialog"
+import { AddStarterProviders } from "#components/StarterPicker"
 import { Dataset } from "@hearsay/core/datasets/Dataset"
 import { UnsavedProviders } from "@hearsay/core/providers/services/ProviderStore"
 import { groupsOf } from "@hearsay/core/domain/Provider"
@@ -56,7 +57,7 @@ const WorkspaceNoDeps = Html.component({
             // invalidates it.
             ProviderDialog(h, {
               key: "add-provider",
-              props: { provider: null, groups: groupsOf(providers), emptyList: providers.length === 0 },
+              props: { provider: null, groups: groupsOf(providers) },
               onEmit: { Saved: () => undefined }
             })
           )
