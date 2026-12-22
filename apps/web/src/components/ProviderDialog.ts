@@ -37,23 +37,32 @@ export const ProviderDialogMessage = UiSchema.TaggedEnum({
   RejectedStatusUrl: { message: Schema.String, request: Schema.NullOr(Schema.String) },
   ToggledStarter: { id: Schema.String, picked: Schema.Boolean },
   ClickedAddStarters: {},
+  NamedStarterGroup: { value: Schema.String },
+  // One of the groups in use, none (""), or null to name a new one.
+  PickedGroup: { group: Schema.NullOr(Schema.String) },
   SucceededAddStarters: {},
   ClickedAddOwn: {},
   FocusedNameField: {}
 })
 
-// Saves the picked starter providers. A failure is shown like a failed save.
+// Saves the picked starter providers, under `group` if one was named. A failure is shown like a failed save.
 export class AddStarterProviders extends Command.Service<AddStarterProviders>()(
   "providers/AddStarterProviders",
-  { args: { ids: Schema.Array(Schema.String) }, success: ProviderDialogMessage, invalidates: () => [ProvidersTag] }
+  {
+    args: { ids: Schema.Array(Schema.String), group: Schema.String },
+    success: ProviderDialogMessage,
+    invalidates: () => [ProvidersTag]
+  }
 ) {
   static readonly layer = this.toLayer(
     Effect.gen(function*() {
       const store = yield* ProviderStore
-      return ({ ids }) =>
-        Effect.forEach(starterProviders.filter(({ id }) => ids.includes(id)), (provider) => store.save(provider), {
-          discard: true
-        }).pipe(
+      return ({ group, ids }) =>
+        Effect.forEach(
+          starterProviders.filter(({ id }) => ids.includes(id)),
+          (provider) => store.save(group.trim() === "" ? provider : { ...provider, group: group.trim() }),
+          { discard: true }
+        ).pipe(
           Effect.match({
             onSuccess: () => ProviderDialogMessage.SucceededAddStarters(),
             onFailure: (error) => ProviderDialogMessage.FailedSaveProvider({ message: error.message })
@@ -110,7 +119,9 @@ export const ProviderDialog = Html.component({
   props: Schema.Struct({
     provider: Schema.NullOr(Provider),
     // Groups already in use, offered as suggestions.
-    groups: Schema.Array(Schema.String)
+    groups: Schema.Array(Schema.String),
+    // Nothing is on the list yet, so adding starts from the starters.
+    emptyList: Schema.optionalKey(Schema.Boolean)
   }),
   model: Schema.Struct({
     open: Schema.Boolean,
@@ -118,6 +129,10 @@ export const ProviderDialog = Html.component({
     step: Schema.Literals(["starters", "form"]),
     // The ids of the picked starters.
     picked: Schema.Array(Schema.String),
+    // The group the starters go in, or "" for none.
+    starterGroup: Schema.String,
+    // "New…" is picked in the form, so the new group's name is asked for.
+    namingGroup: Schema.Boolean,
     form: ProviderForm.State,
     problem: Schema.NullOr(Schema.String),
     // The issue link offered under a refused status page, until it changes.
@@ -139,6 +154,8 @@ export const ProviderDialog = Html.component({
     open: false,
     step: "form" as const,
     picked: [],
+    starterGroup: "",
+    namingGroup: false,
     form: ProviderForm.init(valuesOf($.props.provider, $.props.groups[0] ?? "")),
     problem: null,
     request: null
@@ -148,10 +165,11 @@ export const ProviderDialog = Html.component({
     RequestedOpenProviderDialog: ($) =>
       $.evolve({
         open: true,
-        // Every provider has a group, so no groups means an empty list. All
-        // starters begin ticked, as Export does: one press adds them.
-        step: $.props.provider === null && $.props.groups.length === 0 ? "starters" : "form",
+        // All starters begin ticked, as Export does: one press adds them.
+        step: $.props.provider === null && $.props.emptyList ? "starters" : "form",
         picked: starterProviders.map(({ id }) => id),
+        starterGroup: "",
+        namingGroup: false,
         form: ProviderForm.init(valuesOf($.props.provider, $.props.groups[0] ?? "")),
         problem: null,
         request: null
@@ -186,12 +204,18 @@ export const ProviderDialog = Html.component({
     ClickedAddStarters: ($) =>
       $.model.picked.length === 0
         ? $.model
-        : $.evolve({ problem: null }).run(AddStarterProviders.make({ ids: $.model.picked })),
+        : $.evolve({ problem: null }).run(
+          AddStarterProviders.make({ ids: $.model.picked, group: $.model.starterGroup })
+        ),
+    NamedStarterGroup: ($, { value }) => $.evolve({ starterGroup: value }),
+    PickedGroup: ($, { group }) =>
+      $.evolve({ namingGroup: group === null, form: ProviderForm.change("group", group ?? "") }),
     SucceededAddStarters: ($) => $.evolve({ open: false }),
     // The button that was pressed leaves with its step, so focus moves on to
     // the form's first field.
     ClickedAddOwn: ($) =>
-      $.evolve({ step: "form", problem: null }).run(
+      // A group already typed for the starters comes along.
+      $.evolve({ step: "form", problem: null, form: ProviderForm.change("group", $.model.starterGroup) }).run(
         HtmlCommand.focus(NameField, () => ProviderDialogMessage.FocusedNameField())
       ),
     FocusedNameField: ($) => $.model
@@ -209,7 +233,8 @@ export const ProviderDialog = Html.component({
     // The platform request offered under a refused page, whether the check
     // before saving refused it or the save did.
     const request = model.request ?? (checking ? checkedPlatformRequest(inspected) : null)
-    const newGroup = groups.length === 0 || !groups.includes(model.form.values.group)
+    const { group } = model.form.values
+    const newGroup = groups.length === 0 || model.namingGroup || (group !== "" && !groups.includes(group))
 
     const field = (name: FieldName, options: { readonly label?: string; readonly aside?: View.Input<never> } = {}) => {
       const { hint, label, optional, placeholder } = fieldLabels[name]
@@ -262,12 +287,15 @@ export const ProviderDialog = Html.component({
       : h.div.class("field").children(
         h.span.class("field__top").attr("id", h.id("group-label")).children(h.span.class("field__label").children("Group")),
         h.div.class("choices").attrs({ role: "radiogroup", "aria-labelledby": h.id("group-label") }).children(
-          [...groups.map((group) => ({ key: group, label: group, value: group, on: !newGroup && model.form.values.group === group })),
-            { key: "new", label: "New…", value: "", on: newGroup }].map((choice) =>
+          [
+            { key: "none", label: "None", value: "", on: !newGroup && group === "" },
+            ...groups.map((name) => ({ key: `group:${name}`, label: name, value: name, on: !newGroup && group === name })),
+            { key: "new", label: "New…", value: null, on: newGroup }
+          ].map((choice) =>
             h.button.key(choice.key).class("choices__choice")
               .attrs({ type: "button", role: "radio", "aria-checked": choice.on ? "true" : "false", title: choice.label })
               .disabled(saving)
-              .on("click", ProviderDialogMessage.ChangedProviderField({ name: "group", value: choice.value }))
+              .on("click", ProviderDialogMessage.PickedGroup({ group: choice.value }))
               .children(choice.label)
           )
         ),
@@ -293,7 +321,10 @@ export const ProviderDialog = Html.component({
             dialog.backdrop(h.div.class("backdrop")),
             dialog.viewport(h.div.class("viewport")).children(
               dialog.popup(h.div.class("popup", "popup--form", model.step === "starters" && "popup--export")).children(
-                model.step === "starters" ? [
+                model.step === "starters" ? Form(h, {
+                  key: "starters",
+                  onEmit: { Submitted: () => ProviderDialogMessage.ClickedAddStarters() },
+                  view: (form) => form.root(h.form.class("starters-form")).children(
                   h.header.class("popup__header").key("starters-header").children(
                     h.div(
                       dialog.title(h.h2).children("Add providers"),
@@ -333,6 +364,21 @@ export const ProviderDialog = Html.component({
                       )
                     })
                   ),
+                  h.div.class("field", "starter-group").key("starters-group").children(
+                    h.div.class("field__top").children(
+                      h.label.attr("for", h.id("starter-group")).children("Group"),
+                      h.span.class("field__aside").children("optional")
+                    ),
+                    h.input.attrs({
+                      id: h.id("starter-group"),
+                      name: "starterGroup",
+                      type: "text",
+                      autocomplete: "off",
+                      maxlength: "40",
+                      placeholder: "work"
+                    }).value(model.starterGroup).disabled(adding)
+                      .on("input", ({ value }) => ProviderDialogMessage.NamedStarterGroup({ value }))
+                  ),
                   h.footer.class("popup__footer").key("starters-footer").children(
                     Button(h, { props: { disabled: adding } })
                       .class("button button--plain")
@@ -340,14 +386,14 @@ export const ProviderDialog = Html.component({
                       .children("Add your own"),
                     model.problem !== null && h.p.class("form__problem").attr("role", "alert").children(model.problem),
                     dialog.initialFocus(
-                      h.button.class("button").attr("type", "button")
+                      h.button.class("button").attr("type", "submit")
                         .disabled(picked === 0 || adding)
-                        .on("click", ProviderDialogMessage.ClickedAddStarters())
                     ).children(
                       adding ? "Adding…" : picked === 0 ? "Add providers" : `Add ${count(picked, "provider")}`
                     )
                   )
-                ] : [
+                  )
+                }) : [
                 h.header.class("popup__header").children(
                   h.div(
                     dialog.title(h.h2).children(editing ? `Edit ${h.props.provider?.name ?? ""}` : "Add a provider"),

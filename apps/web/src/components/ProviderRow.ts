@@ -112,7 +112,7 @@ export const ProviderRow = Html.component({
         h.span.class("board__see").children(weSee),
         h.span.class("board__num", "mono").children(p50),
         h.span.class("board__num", "mono").children(share),
-        h.span.class("board__group").attr("title", provider.group).children(provider.group)
+        h.span.class("board__group").attr("title", provider.group).children(provider.group ?? "")
       )
   }
 })

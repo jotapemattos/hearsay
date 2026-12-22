@@ -18,14 +18,14 @@ import {
   timeLabel
 } from "@hearsay/core/format"
 import type { ProbeResult, ReportSample } from "@hearsay/core/domain/Observation"
-import { type Provider, type ProviderStoreError, statusPageOf } from "@hearsay/core/domain/Provider"
+import { groupsOf, type Provider, type ProviderStoreError, statusPageOf } from "@hearsay/core/domain/Provider"
 import { claimsAtProbes, latestReport, slowLatencyMillis } from "@hearsay/core/domain/Signals"
 import { ListProviders } from "@hearsay/core/queries/ListProviders"
 import { probeInterval, WatchProbes } from "@hearsay/core/queries/WatchProbes"
 import { reportedInterval, WatchReported } from "@hearsay/core/queries/WatchReported"
 import { summarize, verdictLabels, verdictOf } from "@hearsay/core/summary"
 import { outageSince, shortTimeLabel, theySay, weSee } from "@hearsay/core/testimony"
-import { Array, Schema } from "effect"
+import { Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { Command, Head, Router, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
@@ -149,7 +149,7 @@ export const ProviderPage = Html.component({
     return h.article.class("detail").children(
       h.header.class("band", "detail__header").children(
         h.div.class("detail__heading").children(
-          crumbs(provider.group),
+          crumbs(...groupsOf([provider])),
           h.div.class("detail__title").children(
             h.h2.class("detail__name").attr("title", provider.name).children(provider.name),
             h.span.class("pill", "pill--large", `verdict-${verdict}`).children(
@@ -169,9 +169,7 @@ export const ProviderPage = Html.component({
             key: "edit-provider",
             props: {
               provider,
-              groups: AsyncResult.isSuccess(h.queries.providers)
-                ? Array.dedupe(h.queries.providers.value.map(({ group }) => group))
-                : []
+              groups: AsyncResult.isSuccess(h.queries.providers) ? groupsOf(h.queries.providers.value) : []
             },
             onEmit: { Saved: () => ProviderPageMessage.SavedProvider() }
           }),

@@ -1338,6 +1338,17 @@ p {
   background: #f4f4f0;
 }
 
+/* With no groups anywhere, the board has no column for them. */
+@media (min-width: 1181px) {
+  .board--no-groups .board__row {
+    grid-template-columns: 190px minmax(0, 1fr) 197px 70px 64px;
+  }
+
+  .board--no-groups .board__row > :nth-child(6) {
+    display: none;
+  }
+}
+
 .board__columns {
   min-height: 0;
   padding-block: 10px;
@@ -2226,8 +2237,14 @@ p {
   list-style: none;
 }
 
-.starters .export__row--provider {
+.starters .export__row--provider,
+.export__folder--loose .export__row--provider {
   padding-left: 32px;
+}
+
+.starter-group {
+  padding: 16px 32px 20px;
+  border-top: 1px solid var(--line);
 }
 
 .starters + .popup__footer .form__problem {

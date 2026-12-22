@@ -8,7 +8,7 @@ import {
   type UnreadableStatusPage,
   WebUrl
 } from "#domain/Provider"
-import { Cause, Effect, Match, Option, Schema } from "effect"
+import { Cause, Effect, Match, Option, Schema, type Types } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { Validation } from "effect/ui"
 import { ProviderStore } from "./services/ProviderStore.ts"
@@ -25,7 +25,8 @@ const isWebUrl = Schema.is(WebUrl)
 // Values are kept as typed and trimmed when checked.
 export const ProviderForm = Validation.make({
   name: { required: "Give it a name", rules: [[(name) => name.trim().length <= 60, "At most 60 characters"]] },
-  group: { required: "Pick a group", rules: [[(group) => group.trim().length <= 40, "At most 40 characters"]] },
+  // Optional: without one the provider is filed under no group.
+  group: { rules: [[(group) => group.trim().length <= 40, "At most 40 characters"]] },
   statusUrl: {
     required: "Add its status page address",
     rules: [[(url) => isWebUrl(url.trim()), "Use a full address, like https://status.example.com"]]
@@ -39,22 +40,25 @@ export const ProviderForm = Validation.make({
 export const FieldName = Schema.Literals(["name", "group", "statusUrl", "probeUrl"])
 export type FieldName = typeof FieldName.Type
 
-// The form's values decoded at the boundary. An empty probe address means
-// none, so the key is left out rather than set to "".
+// The form's values decoded at the boundary. An empty group or probe address
+// means none, so the key is left out rather than set to "".
 export const toDraft = (values: Record<FieldName, string>): Option.Option<ProviderDraft> => {
+  const group = values.group.trim()
   const probeUrl = values.probeUrl.trim()
-  const required = { name: values.name.trim(), group: values.group.trim(), statusUrl: values.statusUrl.trim() }
-  return Schema.decodeUnknownOption(ProviderDraft)(probeUrl === "" ? required : { ...required, probeUrl })
+  const draft: Types.Mutable<typeof ProviderDraft.Encoded> = { name: values.name.trim(), statusUrl: values.statusUrl.trim() }
+  if (group !== "") draft.group = group
+  if (probeUrl !== "") draft.probeUrl = probeUrl
+  return Schema.decodeUnknownOption(ProviderDraft)(draft)
 }
 
 // The submitted form as a draft, or none while a field is wrong.
 export const draftOf = (form: typeof ProviderForm.State.Type) =>
   Option.flatMap(ProviderForm.validate(form).value, toDraft)
 
-// What the form starts from: the saved provider, or blanks in `group`.
+// What the form starts from: the saved provider, or blanks, a new one in `group`.
 export const valuesOf = (provider: Provider | null, group: string) => ({
   name: provider?.name ?? "",
-  group: provider?.group ?? group,
+  group: provider === null ? group : provider.group ?? "",
   statusUrl: provider?.statusUrl ?? "",
   probeUrl: provider?.probeUrl ?? ""
 }) satisfies Record<FieldName, string>
@@ -75,7 +79,7 @@ const anyPlatform = new Intl.ListFormat("en", { type: "disjunction" }).format(pl
 
 export const fieldLabels = {
   name: { label: "Name", hint: null, placeholder: "GitHub", optional: false },
-  group: { label: "Group", hint: null, placeholder: "work", optional: false },
+  group: { label: "Group", hint: null, placeholder: "work", optional: true },
   statusUrl: {
     label: "Status page",
     hint: `Works with status pages hosted on ${everyPlatform}.`,

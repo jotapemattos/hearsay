@@ -24,6 +24,14 @@ describe("foldersOf", () => {
     assert.deepStrictEqual(foldersOf([]), [])
   })
 
+  it("files the providers under no group together, with no name", () => {
+    const { group: _, ...ungrouped } = fly
+    assert.deepStrictEqual(foldersOf([ungrouped, github]), [
+      { group: undefined, providers: [ungrouped] },
+      { group: "work", providers: [github] }
+    ])
+  })
+
   it("keeps every provider of the worst case, long, CJK and emoji names included", () => {
     const folders = foldersOf(worstCaseProviders)
     assert.deepStrictEqual(folders.flatMap(({ providers }) => providers).length, worstCaseProviders.length)

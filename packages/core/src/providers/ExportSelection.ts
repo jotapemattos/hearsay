@@ -5,16 +5,17 @@ import type { Provider } from "#domain/Provider"
 // folder or all at once. Pure, so the dialog's view and its tests share it.
 
 export interface Folder {
-  readonly group: string
+  // Undefined for the providers filed under no group.
+  readonly group: string | undefined
   readonly providers: ReadonlyArray<Provider>
 }
 
 // The list filed by group, folders in the order their first provider
 // appears, as the dashboard's folder chips are.
 export const foldersOf = (providers: ReadonlyArray<Provider>): ReadonlyArray<Folder> =>
-  Array.dedupe(providers.map(({ group }) => group)).map((group) => ({
+  Array.dedupe(providers.map(({ group }) => group || undefined)).map((group) => ({
     group,
-    providers: providers.filter((provider) => provider.group === group)
+    providers: providers.filter((provider) => (provider.group || undefined) === group)
   }))
 
 // How much of a set of providers is picked: a checkbox's ticked, mixed or

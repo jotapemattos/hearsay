@@ -6,11 +6,12 @@ import { AddStarterProviders, ProviderDialog, SaveProvider } from "#components/P
 import { RemoveProvider } from "#components/RemoveProviderDialog"
 import { Dataset } from "@hearsay/core/datasets/Dataset"
 import { UnsavedProviders } from "@hearsay/core/providers/services/ProviderStore"
+import { groupsOf } from "@hearsay/core/domain/Provider"
 import { ListProviders } from "@hearsay/core/queries/ListProviders"
 import { workspaceLayer } from "@hearsay/core/workspace"
 import { count, intervalLabel } from "@hearsay/core/format"
 import { probeInterval } from "@hearsay/core/queries/WatchProbes"
-import { Array, Effect, Layer, Schema } from "effect"
+import { Effect, Layer, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { Component } from "effect/ui"
 import { Html } from "effect/ui/html"
@@ -55,7 +56,7 @@ const WorkspaceNoDeps = Html.component({
             // invalidates it.
             ProviderDialog(h, {
               key: "add-provider",
-              props: { provider: null, groups: Array.dedupe(providers.map((provider) => provider.group)) },
+              props: { provider: null, groups: groupsOf(providers), emptyList: providers.length === 0 },
               onEmit: { Saved: () => undefined }
             })
           )

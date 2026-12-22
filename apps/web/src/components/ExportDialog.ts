@@ -114,6 +114,32 @@ export const ExportDialog = Html.component({
             ))
       })
 
+    const providerRows = (inFolder: ReadonlyArray<Provider>) =>
+      h.ul.class("export__providers").children(
+        inFolder.map((provider) => {
+          const ids = { name: h.id("name", provider.id), detail: h.id("detail", provider.id) }
+          return h.li.key(provider.id).children(
+            h.label.class("export__row", "export__row--provider").children(
+              check(
+                `provider:${provider.id}`,
+                model.selected.includes(provider.id) ? "all" : "none",
+                ids,
+                (on) => ExportDialogMessage.ToggledProvider({ id: provider.id, picked: on })
+              ),
+              h.span.class("export__text").children(
+                h.span.class("export__label").attr("id", ids.name).children(provider.name),
+                h.span.class("export__meta").attr("id", ids.detail).children(
+                  h.span.class("export__host").attr("title", provider.statusUrl).children(
+                    host(provider.statusUrl)
+                  ),
+                  h.span.class("export__kind").children(kindNames[provider.kind])
+                )
+              )
+            )
+          )
+        })
+      )
+
     const allIds = { name: h.id("all"), detail: h.id("all-count") }
 
     return Dialog(h, {
@@ -154,6 +180,12 @@ export const ExportDialog = Html.component({
                 ),
                 h.div.class("export__list").children(
                   folders.map(({ group, providers: inFolder }) => {
+                    // Providers under no group have no folder row to pick them by.
+                    if (group === undefined) {
+                      return h.section.key("").class("export__folder", "export__folder--loose").children(
+                        providerRows(inFolder)
+                      )
+                    }
                     const folderIds = { name: h.id("folder", group), detail: h.id("folder-count", group) }
                     const coverage = coverageOf(inFolder, model.selected)
                     return h.section.key(group).class("export__folder").attr("aria-labelledby", folderIds.name).children(
@@ -166,30 +198,7 @@ export const ExportDialog = Html.component({
                           `${pickedOf(inFolder, model.selected).length} of ${inFolder.length}`
                         )
                       ),
-                      h.ul.class("export__providers").children(
-                        inFolder.map((provider) => {
-                          const ids = { name: h.id("name", provider.id), detail: h.id("detail", provider.id) }
-                          return h.li.key(provider.id).children(
-                            h.label.class("export__row", "export__row--provider").children(
-                              check(
-                                `provider:${provider.id}`,
-                                model.selected.includes(provider.id) ? "all" : "none",
-                                ids,
-                                (on) => ExportDialogMessage.ToggledProvider({ id: provider.id, picked: on })
-                              ),
-                              h.span.class("export__text").children(
-                                h.span.class("export__label").attr("id", ids.name).children(provider.name),
-                                h.span.class("export__meta").attr("id", ids.detail).children(
-                                  h.span.class("export__host").attr("title", provider.statusUrl).children(
-                                    host(provider.statusUrl)
-                                  ),
-                                  h.span.class("export__kind").children(kindNames[provider.kind])
-                                )
-                              )
-                            )
-                          )
-                        })
-                      )
+                      providerRows(inFolder)
                     )
                   })
                 ),

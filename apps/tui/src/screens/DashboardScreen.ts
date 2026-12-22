@@ -84,7 +84,8 @@ type ProvidersResult = AsyncResult.AsyncResult<ReadonlyArray<Provider>, Provider
 const providersOf = (result: ProvidersResult) => AsyncResult.isSuccess(result) ? result.value : []
 
 const groupsOf = (providers: ReadonlyArray<Provider>) =>
-  Object.entries(Array.groupBy(providers, (provider) => provider.group))
+  // Providers under no group are keyed "" and drawn without a label.
+  Object.entries(Array.groupBy(providers, (provider) => provider.group ?? ""))
 
 // Providers in the order they're drawn: by group, then as listed.
 const inDrawnOrder = (providers: ReadonlyArray<Provider>) =>
@@ -102,11 +103,11 @@ const moveSelection = (providers: ReadonlyArray<Provider>, id: string | null, by
 }
 
 // The line each row starts on inside the list: every group has a blank
-// line and its label above its rows.
+// line above its rows, and a named one its label too.
 const lineOf = (providers: ReadonlyArray<Provider>, id: string | undefined) => {
   let line = 0
-  for (const [, members] of groupsOf(providers)) {
-    line += 2
+  for (const [group, members] of groupsOf(providers)) {
+    line += group === "" ? 1 : 2
     for (const provider of members) {
       if (provider.id === id) return line
       line += 1
@@ -345,7 +346,7 @@ export const DashboardScreen = OpenTui.component({
             // Taller than the terminal, the list scrolls; the header stays.
             h.scrollbox.ref(List).style({ flexGrow: 1, focusable: false }).children(...groupsOf(value).map(([group, members]) =>
               h.box.key(group).style({ flexDirection: "column", marginTop: 1, flexShrink: 0 }).children(
-                h.text.style({ fg: color.muted, wrapMode: "none", truncate: true }).children(
+                group !== "" && h.text.style({ fg: color.muted, wrapMode: "none", truncate: true }).children(
                   h.b(group.toUpperCase()),
                   `  ${count(members.length, "provider")}`
                 ),
