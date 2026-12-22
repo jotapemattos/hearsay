@@ -111,7 +111,7 @@ export const Footer = Html.component({
           !h.props.emptyList && h.div.class("footer__actions").children(
             ProviderDialog(h, {
               key: "footer-add-provider",
-              props: { provider: null, groups, emptyList: providers.length === 0 },
+              props: { provider: null, groups },
               onEmit: { Saved: () => undefined }
             }),
             ProviderBackup(h, { key: "footer-backup", props: { providers } })

@@ -18,14 +18,11 @@ import {
 } from "@hearsay/core/providers/ProviderForm"
 import { Effect, Option, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
-import { count, host } from "@hearsay/core/format"
-import { ProviderStore } from "@hearsay/core/providers/services/ProviderStore"
+import { count } from "@hearsay/core/format"
 import { Command, UiSchema, type View } from "effect/ui"
-import { Html, HtmlCommand } from "effect/ui/html"
-import { TickIcon } from "./ExportDialog.ts"
+import { Html } from "effect/ui/html"
 import { PlusIcon } from "./Logo.ts"
-import { Button, Checkbox, Dialog, DialogDismissReason, Field, Form, Input } from "effect/ui/kit"
-import { starterProviders } from "./starters.ts"
+import { Button, Dialog, DialogDismissReason, Field, Form, Input } from "effect/ui/kit"
 
 export const ProviderDialogMessage = UiSchema.TaggedEnum({
   RequestedOpenProviderDialog: {},
@@ -38,44 +35,9 @@ export const ProviderDialogMessage = UiSchema.TaggedEnum({
   // The status page isn't one hearsay can read: shown on its field, with
   // a link to request its platform when it may be on one hearsay doesn't know.
   RejectedStatusUrl: { message: Schema.String, request: Schema.NullOr(Schema.String) },
-  ToggledStarter: { id: Schema.String, picked: Schema.Boolean },
-  ClickedAddStarters: {},
-  NamedStarterGroup: { value: Schema.String },
   // One of the groups in use, none (""), or null to name a new one.
-  PickedGroup: { group: Schema.NullOr(Schema.String) },
-  SucceededAddStarters: {},
-  ClickedAddOwn: {},
-  FocusedNameField: {}
+  PickedGroup: { group: Schema.NullOr(Schema.String) }
 })
-
-// Saves the picked starter providers, under `group` if one was named. A failure is shown like a failed save.
-export class AddStarterProviders extends Command.Service<AddStarterProviders>()(
-  "providers/AddStarterProviders",
-  {
-    args: { ids: Schema.Array(Schema.String), group: Schema.String },
-    success: ProviderDialogMessage,
-    invalidates: () => [ProvidersTag]
-  }
-) {
-  static readonly layer = this.toLayer(
-    Effect.gen(function*() {
-      const store = yield* ProviderStore
-      return ({ group, ids }) =>
-        Effect.forEach(
-          starterProviders.filter(({ id }) => ids.includes(id)),
-          (provider) => store.save(group.trim() === "" ? provider : { ...provider, group: group.trim() }),
-          { discard: true }
-        ).pipe(
-          Effect.match({
-            onSuccess: () => ProviderDialogMessage.SucceededAddStarters(),
-            onFailure: (error) => ProviderDialogMessage.FailedSaveProvider({ message: error.message })
-          })
-        )
-    })
-  )
-}
-
-const NameField = Html.ref("ProviderDialog.name", "input")
 
 export const ProviderDialogEvents = UiSchema.TaggedEnum({
   Saved: { provider: Provider }
@@ -123,17 +85,11 @@ export const ProviderDialog = Html.component({
     provider: Schema.NullOr(Provider),
     // Groups already in use, offered as suggestions.
     groups: Schema.Array(Schema.String),
-    // Nothing is on the list yet, so adding starts from the starters.
-    emptyList: Schema.optionalKey(Schema.Boolean)
+    // Draws the trigger as the lesser of two buttons, as beside the starters.
+    quiet: Schema.optionalKey(Schema.Boolean)
   }),
   model: Schema.Struct({
     open: Schema.Boolean,
-    // An empty list is offered the starters before the form.
-    step: Schema.Literals(["starters", "form"]),
-    // The ids of the picked starters.
-    picked: Schema.Array(Schema.String),
-    // The group the starters go in, or "" for none.
-    starterGroup: Schema.String,
     // "New…" is picked in the form, so the new group's name is asked for.
     namingGroup: Schema.Boolean,
     form: ProviderForm.State,
@@ -164,9 +120,6 @@ export const ProviderDialog = Html.component({
 }).make({
   init: ($) => ({
     open: false,
-    step: "form" as const,
-    picked: [],
-    starterGroup: "",
     namingGroup: false,
     form: ProviderForm.init(valuesOf($.props.provider, $.props.groups[0] ?? "")),
     problem: null,
@@ -177,10 +130,6 @@ export const ProviderDialog = Html.component({
     RequestedOpenProviderDialog: ($) =>
       $.evolve({
         open: true,
-        // All starters begin ticked, as Export does: one press adds them.
-        step: $.props.provider === null && $.props.emptyList ? "starters" : "form",
-        picked: starterProviders.map(({ id }) => id),
-        starterGroup: "",
         namingGroup: false,
         form: ProviderForm.init(valuesOf($.props.provider, $.props.groups[0] ?? "")),
         problem: null,
@@ -208,29 +157,8 @@ export const ProviderDialog = Html.component({
     // `reject` shows the error on the field until its value changes.
     RejectedStatusUrl: ($, { message, request }) =>
       $.evolve({ form: ProviderForm.reject($.model.form, { statusUrl: [message] }), request }),
-    ToggledStarter: ($, { id, picked }) =>
-      $.evolve({
-        picked: picked ? [...$.model.picked, id] : $.model.picked.filter((other) => other !== id),
-        problem: null
-      }),
-    ClickedAddStarters: ($) =>
-      $.model.picked.length === 0
-        ? $.model
-        : $.evolve({ problem: null }).run(
-          AddStarterProviders.make({ ids: $.model.picked, group: $.model.starterGroup })
-        ),
-    NamedStarterGroup: ($, { value }) => $.evolve({ starterGroup: value }),
     PickedGroup: ($, { group }) =>
-      $.evolve({ namingGroup: group === null, form: ProviderForm.change("group", group ?? "") }),
-    SucceededAddStarters: ($) => $.evolve({ open: false }),
-    // The button that was pressed leaves with its step, so focus moves on to
-    // the form's first field.
-    ClickedAddOwn: ($) =>
-      // A group already typed for the starters comes along.
-      $.evolve({ step: "form", problem: null, form: ProviderForm.change("group", $.model.starterGroup) }).run(
-        HtmlCommand.focus(NameField, () => ProviderDialogMessage.FocusedNameField())
-      ),
-    FocusedNameField: ($) => $.model
+      $.evolve({ namingGroup: group === null, form: ProviderForm.change("group", group ?? "") })
   },
   view: (h, model) => {
     const checking = pageToCheck(h.props.provider, model.form) !== undefined
@@ -249,7 +177,14 @@ export const ProviderDialog = Html.component({
     const { group } = model.form.values
     const newGroup = groups.length === 0 || model.namingGroup || (group !== "" && !groups.includes(group))
 
-    const field = (name: FieldName, options: { readonly label?: string; readonly aside?: View.Input<never> } = {}) => {
+    const field = (
+      name: FieldName,
+      options: {
+        readonly label?: string
+        readonly aside?: View.Input<never>
+        readonly input?: ReturnType<typeof h.input.class>
+      } = {}
+    ) => {
       const { hint, label, optional, placeholder } = fieldLabels[name]
       const result = fields[name]
       const found = name === "statusUrl" && decoded !== null && result._tag === "Valid"
@@ -265,7 +200,7 @@ export const ProviderDialog = Html.component({
               aside !== null && h.span.class("field__aside").children(aside)
             ),
             Input(h, {
-              element: part.control(name === "name" ? h.input.ref(NameField) : h.input),
+              element: part.control(options.input ?? h.input),
               props: { value: result.value, disabled: saving },
               onUpdate: ({ value }) => ProviderDialogMessage.ChangedProviderField({ name, value })
             }).class(name === "statusUrl" || name === "probeUrl" ? "mono" : undefined).attrs({
@@ -328,9 +263,6 @@ export const ProviderDialog = Html.component({
         newGroup && field("group", { label: "New group name" })
       )
 
-    const adding = h.isRunning(AddStarterProviders)
-    const picked = model.picked.length
-
     return Dialog(h, {
       props: { open: model.open },
       onEmit: {
@@ -340,86 +272,13 @@ export const ProviderDialog = Html.component({
       },
       view: (dialog) =>
         h.div.class("dialog-anchor").children(
-          dialog.trigger(h.button.class(editing ? "button button--quiet" : "button")).children(
+          dialog.trigger(h.button.class("button", (editing || h.props.quiet) && "button--quiet")).children(
             editing ? "Edit" : [PlusIcon(h), "Add provider"]
           ),
           dialog.portal(h.div)?.children(
             dialog.backdrop(h.div.class("backdrop")),
             dialog.viewport(h.div.class("viewport")).children(
-              dialog.popup(h.div.class("popup", "popup--form", model.step === "starters" && "popup--export")).children(
-                model.step === "starters" ? Form(h, {
-                  key: "starters",
-                  onEmit: { Submitted: () => ProviderDialogMessage.ClickedAddStarters() },
-                  view: (form) => form.root(h.form.class("starters-form")).children(
-                  h.header.class("popup__header").key("starters-header").children(
-                    h.div(
-                      dialog.title(h.h2).children("Add providers"),
-                      dialog.description(h.p.class("popup__lede")).children(
-                        "Start with a few common ones, or add your own."
-                      )
-                    ),
-                    dialog.close(h.button.class("popup__close")).attr("aria-label", "Close").children(CloseIcon(h))
-                  ),
-                  h.ul.class("export__list", "starters").key("starters-list").children(
-                    starterProviders.map((provider) => {
-                      const ids = { name: h.id("starter", provider.id), detail: h.id("starter-detail", provider.id) }
-                      return h.li.key(provider.id).children(
-                        h.label.class("export__row", "export__row--provider").children(
-                          // A checkbox named by the text beside it, with the
-                          // row as its label, as in the export dialog.
-                          Checkbox(h, {
-                            key: `starter:${provider.id}`,
-                            props: { checked: model.picked.includes(provider.id), disabled: adding },
-                            onEmit: {
-                              Toggled: ({ checked }) =>
-                                ProviderDialogMessage.ToggledStarter({ id: provider.id, picked: checked })
-                            },
-                            view: (checkbox) =>
-                              checkbox.root(
-                                h.button.class("check").attrs({ "aria-labelledby": ids.name, "aria-describedby": ids.detail })
-                              ).children(checkbox.indicator(h.span.class("check__mark")).children(TickIcon(h)))
-                          }),
-                          h.span.class("export__text").children(
-                            h.span.class("export__label").attr("id", ids.name).children(provider.name),
-                            h.span.class("export__meta").attr("id", ids.detail).children(
-                              h.span.class("export__host").children(host(provider.statusUrl)),
-                              h.span.class("export__kind").children(kindNames[provider.kind])
-                            )
-                          )
-                        )
-                      )
-                    })
-                  ),
-                  h.div.class("field", "starter-group").key("starters-group").children(
-                    h.div.class("field__top").children(
-                      h.label.attr("for", h.id("starter-group")).children("Group"),
-                      h.span.class("field__aside").children("optional")
-                    ),
-                    h.input.attrs({
-                      id: h.id("starter-group"),
-                      name: "starterGroup",
-                      type: "text",
-                      autocomplete: "off",
-                      maxlength: "40",
-                      placeholder: "work"
-                    }).value(model.starterGroup).disabled(adding)
-                      .on("input", ({ value }) => ProviderDialogMessage.NamedStarterGroup({ value }))
-                  ),
-                  h.footer.class("popup__footer").key("starters-footer").children(
-                    Button(h, { props: { disabled: adding } })
-                      .class("button button--plain")
-                      .on("click", ProviderDialogMessage.ClickedAddOwn())
-                      .children("Add your own"),
-                    model.problem !== null && h.p.class("form__problem").attr("role", "alert").children(model.problem),
-                    dialog.initialFocus(
-                      h.button.class("button").attr("type", "submit")
-                        .disabled(picked === 0 || adding)
-                    ).children(
-                      adding ? "Adding…" : picked === 0 ? "Add providers" : `Add ${count(picked, "provider")}`
-                    )
-                  )
-                  )
-                }) : [
+              dialog.popup(h.div.class("popup", "popup--form")).children(
                 h.header.class("popup__header").children(
                   h.div(
                     dialog.title(h.h2).children(editing ? `Edit ${h.props.provider?.name ?? ""}` : "Add a provider"),
@@ -438,7 +297,8 @@ export const ProviderDialog = Html.component({
                     // in tests as in the browser.
                     form.root(h.form.attr("novalidate", "")).children(
                       h.div.class("popup__fields").children(
-                        field("name"),
+                        // Adding starts with a name; editing, at the top.
+                        field("name", editing ? {} : { input: dialog.initialFocus(h.input) }),
                         field("statusUrl", {
                           aside: decoded === null ? undefined : kindNames[decoded.kind]
                         }),
@@ -459,7 +319,6 @@ export const ProviderDialog = Html.component({
                       )
                     )
                 })
-                ]
               )
             )
           )

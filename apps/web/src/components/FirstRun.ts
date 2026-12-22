@@ -20,19 +20,29 @@ const exampleProbes: ReadonlyArray<ProbeResult> = [
   ...Array.from({ length: 6 }, () => ({ _tag: "ProbeFailed" as const, at: exampleAt, error: exampleError }))
 ]
 
-// The dashboard with nothing on it: what to do next on the left, and on the
-// right the comparison a first provider would bring, clearly an example. It
-// fills the window, so the footer starts below it as on the dashboard.
-export const FirstRun = <M, R>(h: Html.H<M>, actions: View.Input<M, R>) =>
+// The dashboard with nothing on it: every way to start in one card, the
+// starters first and your own providers under them, and beside it the
+// comparison a first provider would bring, clearly an example. It fills the
+// window, so the footer starts below it as on the dashboard.
+export const FirstRun = <M, S, O>(
+  h: Html.H<M>,
+  choices: { readonly starters: View.Input<M, S>; readonly own: View.Input<M, O> }
+) =>
   h.section.class("band", "first-run").children(
     HeroField(h),
     h.div.class("first-run__text").children(
       Eyebrow(h, 1, "Getting started"),
       h.h1.class("first-run__title").children("Nothing to compare yet"),
       h.p.class("first-run__lede").children(
-        "Add a service you depend on. hearsay puts what its status page claims next to what your own probes see."
-      ),
-      actions
+        "Start with a few common services, or bring your own. hearsay puts what they claim next to what your probes see."
+      )
+    ),
+    h.div.class("choices-card").children(
+      choices.starters,
+      h.section.class("own").attr("aria-labelledby", h.id("own")).children(
+        h.h2.class("choice__title").attr("id", h.id("own")).children("Or bring your own"),
+        choices.own
+      )
     ),
     h.figure.class("specimen").children(
       h.figcaption.class("specimen__caption").children("Example: a silent outage"),

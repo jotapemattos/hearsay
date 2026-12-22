@@ -3,6 +3,7 @@ import { ProviderRow, RowSkeleton } from "#components/ProviderRow"
 import { Exhibit } from "#components/Exhibit"
 import { Eyebrow } from "#components/Eyebrow"
 import { FirstRun } from "#components/FirstRun"
+import { StarterPicker } from "#components/StarterPicker"
 import { ProviderBackup } from "#components/ProviderBackup"
 import { HeroField } from "#components/HeroField"
 import { ProbeLegend } from "#components/ProbeLegend"
@@ -180,12 +181,6 @@ export const DashboardPage = Html.component({
           )
       })
 
-    const addProvider = ProviderDialog(h, {
-      key: "add-provider",
-      props: { provider: null, groups, emptyList: providers.length === 0 },
-      onEmit: { Saved: () => DashboardPageMessage.SavedProvider() }
-    })
-
     return AsyncResult.match(h.queries.providers, {
       onInitial: () =>
         h.section.class("band", "board").children(
@@ -209,13 +204,17 @@ export const DashboardPage = Html.component({
         ),
       onSuccess: ({ value: providers }) =>
         providers.length === 0
-          ? FirstRun(
-            h,
-            h.div.class("first-run__actions").children(
-              addProvider,
+          ? FirstRun(h, {
+            starters: StarterPicker(h, {}),
+            own: h.div.class("own__actions").children(
+              ProviderDialog(h, {
+                key: "add-provider",
+                props: { provider: null, groups, quiet: true },
+                onEmit: { Saved: () => DashboardPageMessage.SavedProvider() }
+              }),
               ProviderBackup(h, { key: "first-run-backup", props: { providers, importOnly: true } })
             )
-          )
+          })
           : h.div.class("dashboard").children(
             h.section.class("band", "hero").children(
               HeroField(h),
