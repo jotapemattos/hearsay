@@ -271,6 +271,39 @@ layer(FirstVisitTest, { buildPerTest: true })("App on a first visit", (it) => {
     }))
 })
 
+// Storage with room for one provider, not for three.
+const SmallStorageTest = Layer.mergeAll(
+  Router.memory({ routes: AppRoute, url: AppRoute.Index.href() }),
+  network,
+  Layer.effect(
+    KeyValueStore.KeyValueStore,
+    Effect.map(KeyValueStore.KeyValueStore, (store) =>
+      KeyValueStore.make({
+        ...store,
+        set: (key, value) =>
+          value.length > 400
+            ? Effect.fail(new KeyValueStore.KeyValueStoreError({ method: "set", key, message: "Storage is full" }))
+            : store.set(key, value)
+      }))
+  ).pipe(Layer.provide(KeyValueStore.layerMemory))
+).pipe(Layer.provideMerge(TestHost.layer()))
+
+layer(SmallStorageTest, { buildPerTest: true })("App on a first visit with little storage", (it) => {
+  it.effect("adds all the starters or none, and says why on the first screen", () =>
+    Effect.gen(function*() {
+      const play = yield* HtmlPlay.make(App, Router.props(AppRoute))
+      yield* play.click(HtmlLocator.role("button", { name: "Add 3 providers" }))
+      yield* play.expect(alerts).toHaveText("Couldn't save the providers. Storage is full")
+      yield* play.expect(HtmlLocator.role("heading", { name: "Nothing to compare yet" })).toExist()
+      assert.isUndefined(yield* (yield* KeyValueStore.KeyValueStore).get("hearsay/providers"))
+      // Fewer picks fit.
+      yield* play.click(HtmlLocator.role("checkbox", { name: "Claude" }))
+      yield* play.click(HtmlLocator.role("checkbox", { name: "Cloudflare" }))
+      yield* play.click(HtmlLocator.role("button", { name: "Add 1 provider" }))
+      yield* play.expect(HtmlLocator.role("link", { name: "GitHub" })).toExist()
+    }))
+})
+
 // Every page says all is well, and no probe target lets a browser read its
 // status: they may all be failing.
 const HiddenTest = Layer.mergeAll(
